@@ -1,17 +1,32 @@
 import { auth } from '@/lib/auth'
+import { db } from '@/lib/db'
+import { formatCurrency } from '@/lib/utils'
 import { Car, ArrowLeftRight, CalendarDays, TrendingUp, AlertCircle, Plus } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
+
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
-import { VEHICLES_DATA } from '@/types'
 
 export default async function DashboardPage() {
   const session = await auth()
   const isOwner = session?.user?.role === 'OWNER'
   const firstName = session?.user?.name?.split(' ')[0]
 
-  const activeVehicles = VEHICLES_DATA.filter(v => v.status === 'ACTIVE')
+  const [vehicles, txThisMonth] = await Promise.all([
+    db.vehicle.findMany({ orderBy: { alias: 'asc' } }),
+    db.transaction.findMany({
+      where: {
+        date: {
+          gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+          lt:  new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1),
+        },
+      },
+    }),
+  ])
+
+  const activeVehicles = vehicles.filter(v => v.status === 'ACTIVE')
+  const incomeMonth  = txThisMonth.filter(t => t.type === 'INCOME').reduce((s, t) => s + t.amount, 0)
 
   return (
     <div className="p-4 md:p-8 max-w-5xl mx-auto space-y-8">
@@ -60,7 +75,7 @@ export default async function DashboardPage() {
                 <ArrowLeftRight className="h-3.5 w-3.5 text-violet-600" />
               </div>
             </div>
-            <p className="text-3xl font-bold tracking-tight">0</p>
+            <p className="text-3xl font-bold tracking-tight">{txThisMonth.length}</p>
             <p className="text-xs text-muted-foreground mt-1">este mes</p>
           </CardContent>
         </Card>
@@ -87,7 +102,7 @@ export default async function DashboardPage() {
                   <TrendingUp className="h-3.5 w-3.5 text-emerald-600" />
                 </div>
               </div>
-              <p className="text-3xl font-bold tracking-tight">—</p>
+              <p className="text-2xl font-bold tracking-tight">{formatCurrency(incomeMonth)}</p>
               <p className="text-xs text-muted-foreground mt-1">este mes</p>
             </CardContent>
           </Card>
@@ -129,6 +144,9 @@ export default async function DashboardPage() {
               </Card>
             </Link>
           ))}
+          {activeVehicles.length === 0 && (
+            <p className="text-sm text-muted-foreground col-span-3 py-4">Sin vehículos activos</p>
+          )}
         </div>
       </div>
 

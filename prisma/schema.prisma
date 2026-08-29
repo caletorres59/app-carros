@@ -1,130 +1,83 @@
-// FlotaManager — Schema PostgreSQL
-// FASE B: activo cuando la app se migre a servidor con PostgreSQL
-// FASE A: la fuente de datos es Google Sheets (ver src/lib/sheets.ts)
+// FlotaManager — Schema
+// FASE A: SQLite local (datos persisten, migración sencilla)
+// FASE B: cambiar provider a "postgresql" y DATABASE_URL al migrar a servidor
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider = "sqlite"
 }
 
-enum VehicleStatus {
-  ACTIVE
-  WORKSHOP
-  INACTIVE
-}
+// Valores válidos para Vehicle.status: ACTIVE | WORKSHOP | INACTIVE
+// Valores válidos para Transaction.type: INCOME | EXPENSE | MAINTENANCE
+// Valores válidos para WorkedDay.status: WORKED | NOT_WORKED | WORKSHOP
 
-enum TransactionType {
-  INCOME
-  EXPENSE
-  MAINTENANCE
-}
+model Vehicle {
+  id          String   @id @default(cuid())
+  plate       String   @unique
+  alias       String
+  brand       String
+  model       String
+  year        Int?
+  color       String
+  status      String   @default("ACTIVE")
+  currentKm   Int?
+  soatExpiry  DateTime?
+  tecnoExpiry DateTime?
+  photoUrl    String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-enum WorkedDayStatus {
-  WORKED
-  NOT_WORKED
-  WORKSHOP
-}
+  driverId String? @unique
 
-enum UserRole {
-  OWNER
-  ADMIN
-}
-
-enum DriverStatus {
-  ACTIVE
-  INACTIVE
-}
-
-enum DocumentType {
-  SOAT
-  TECNO
-  PROPERTY
-  OTHER
-}
-
-model User {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   @unique
-  passwordHash String
-  role         UserRole
-  createdAt    DateTime @default(now())
-
-  transactions Transaction[]
+  transactions    Transaction[]
+  workedDays      WorkedDay[]
+  vehicleDocuments VehicleDocument[]
 }
 
 model Driver {
-  id          String       @id @default(cuid())
+  id          String   @id @default(cuid())
   name        String
   document    String?
   phone       String?
   email       String?
   bankAccount String?
-  status      DriverStatus @default(ACTIVE)
-  createdAt   DateTime     @default(now())
+  status      String   @default("ACTIVE")
+  createdAt   DateTime @default(now())
 
-  vehicle     Vehicle?
+  vehicleId    String? @unique
   transactions Transaction[]
-}
-
-model Vehicle {
-  id         String        @id @default(cuid())
-  plate      String        @unique
-  alias      String
-  brand      String
-  model      String
-  year       Int?
-  color      String
-  status     VehicleStatus @default(ACTIVE)
-  currentKm  Int?
-  soatExpiry DateTime?
-  tecnoExpiry DateTime?
-  photoUrl   String?
-  notes      String?
-  createdAt  DateTime      @default(now())
-  updatedAt  DateTime      @updatedAt
-
-  driverId   String?       @unique
-  driver     Driver?       @relation(fields: [driverId], references: [id])
-
-  transactions Transaction[]
-  workedDays   WorkedDay[]
-  documents    VehicleDocument[]
-  runtQueries  RuntQuery[]
 }
 
 model Transaction {
-  id            String          @id @default(cuid())
+  id            String   @id @default(cuid())
   date          DateTime
   km            Int?
-  type          TransactionType
+  type          String   // INCOME | EXPENSE | MAINTENANCE
   subtype       String?
-  amount        Int             // en pesos colombianos, sin decimales
-  pendingAmount Int             @default(0)
+  amount        Int      // pesos colombianos sin decimales
+  pendingAmount Int      @default(0)
   notes         String?
   invoiceUrl    String?
-  createdAt     DateTime        @default(now())
+  createdAt     DateTime @default(now())
+  createdBy     String?
 
-  vehicleId  String
-  vehicle    Vehicle @relation(fields: [vehicleId], references: [id])
+  vehicleId String
+  vehicle   Vehicle @relation(fields: [vehicleId], references: [id])
 
-  driverId   String?
-  driver     Driver? @relation(fields: [driverId], references: [id])
-
-  createdById String?
-  createdBy   User?   @relation(fields: [createdById], references: [id])
+  driverId String?
+  driver   Driver? @relation(fields: [driverId], references: [id])
 }
 
 model WorkedDay {
-  id        String          @id @default(cuid())
+  id        String   @id @default(cuid())
   date      DateTime
-  status    WorkedDayStatus @default(WORKED)
+  status    String   @default("WORKED") // WORKED | NOT_WORKED | WORKSHOP
   notes     String?
-  createdAt DateTime        @default(now())
+  createdAt DateTime @default(now())
 
   vehicleId String
   vehicle   Vehicle @relation(fields: [vehicleId], references: [id])
@@ -133,28 +86,15 @@ model WorkedDay {
 }
 
 model VehicleDocument {
-  id             String       @id @default(cuid())
-  docType        DocumentType
+  id             String    @id @default(cuid())
+  docType        String    // SOAT | TECNO | PROPERTY | OTHER
   documentNumber String?
   issueDate      DateTime?
   expiryDate     DateTime?
   insurer        String?
   cost           Int?
   fileUrl        String?
-  createdAt      DateTime     @default(now())
-
-  vehicleId String
-  vehicle   Vehicle @relation(fields: [vehicleId], references: [id])
-}
-
-model RuntQuery {
-  id            String    @id @default(cuid())
-  queryDate     DateTime  @default(now())
-  soatExpiry    DateTime?
-  soatInsurer   String?
-  tecnoExpiry   DateTime?
-  vehicleStatus String?
-  rawResponse   Json?
+  createdAt      DateTime  @default(now())
 
   vehicleId String
   vehicle   Vehicle @relation(fields: [vehicleId], references: [id])
