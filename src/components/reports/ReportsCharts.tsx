@@ -42,7 +42,7 @@ export function MonthlyBarChart({ data }: { data: MonthBar[] }) {
   return (
     <ResponsiveContainer width="100%" height={240}>
       <BarChart data={data} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} barCategoryGap="30%">
-        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
         <XAxis dataKey="month" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
         <YAxis
           tickFormatter={v => `$${(v / 1_000_000).toFixed(1)}M`}
@@ -51,7 +51,7 @@ export function MonthlyBarChart({ data }: { data: MonthBar[] }) {
           tickLine={false}
           width={52}
         />
-        <Tooltip content={<TooltipContent />} cursor={{ fill: 'hsl(var(--muted))' }} />
+        <Tooltip content={<TooltipContent />} cursor={{ fill: 'var(--muted)' }} />
         <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
         <Bar dataKey="income"  name="Ingresos" fill="#10b981" radius={[4,4,0,0]} maxBarSize={32} />
         <Bar dataKey="expense" name="Gastos"   fill="#f43f5e" radius={[4,4,0,0]} maxBarSize={32} />
@@ -121,7 +121,7 @@ export function MiniBarChart({ data }: { data: { name: string; value: number }[]
         <YAxis hide />
         <Tooltip
           formatter={(v: unknown) => [COP(Number(v)), '']}
-          cursor={{ fill: 'hsl(var(--muted))' }}
+          cursor={{ fill: 'var(--muted)' }}
         />
         <Bar dataKey="value" radius={[4,4,0,0]} maxBarSize={28}>
           {data.map((_entry, i) => (

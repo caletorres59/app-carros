@@ -1,15 +1,16 @@
 import { PrismaClient } from '@prisma/client'
-import { PrismaBetterSqlite3 as PrismaAdapter } from '@prisma/adapter-better-sqlite3'
-import path from 'node:path'
+import { PrismaPg } from '@prisma/adapter-pg'
 
-const dbUrl = `file:${path.join(process.cwd(), 'prisma', 'flotamanager.db')}`
-
+// Prisma 7 + Supabase: la conexión de runtime usa DATABASE_URL (pooler en modo
+// transacción, puerto 6543) a través del adapter de node-postgres.
 function createPrismaClient() {
-  const adapter = new PrismaAdapter({ url: dbUrl })
-  return new PrismaClient({ adapter } as ConstructorParameters<typeof PrismaClient>[0])
+  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL })
+  return new PrismaClient({ adapter })
 }
 
-const globalForPrisma = globalThis as unknown as { prisma?: ReturnType<typeof createPrismaClient> }
+const globalForPrisma = globalThis as unknown as {
+  prisma?: ReturnType<typeof createPrismaClient>
+}
 
 export const db = globalForPrisma.prisma ?? createPrismaClient()
 

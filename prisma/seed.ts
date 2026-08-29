@@ -1,34 +1,196 @@
-import { PrismaClient } from '@prisma/client'
-import { PrismaBetterSqlite3 as PrismaAdapter } from '@prisma/adapter-better-sqlite3'
-import path from 'node:path'
+// Seed inicial de FlotaManager.
+//   - 5 vehículos (BPN-190 inactivo — no está operando)
+//   - Usuarios: OWNER (Carlos), ADMIN (Sara), y un DRIVER por conductor activo
+//   - Conductores identificados por alias (nombres reales pendientes)
+//   - Asignación vigente por vehículo activo, con cuota PROVISIONAL (confirmar con el dueño)
+//   - Documentos legales (SOAT/tecno) con fechas PROVISIONALES del archivo viejo
+//
+// Idempotente: usa upsert por clave natural. Correr con `npm run seed`.
 
-const dbUrl = `file:${path.join(process.cwd(), 'prisma', 'flotamanager.db')}`
-const adapter = new PrismaAdapter({ url: dbUrl })
-const db = new PrismaClient({ adapter } as ConstructorParameters<typeof PrismaClient>[0])
+import bcrypt from 'bcryptjs'
+import { calendarDate } from '../src/domain/date'
+import { makeClient } from './_client'
+
+const db = makeClient()
+
+type VehicleSeed = {
+  plate: string
+  alias: string
+  brand: string
+  model: string
+  year?: number
+  color: string
+  currentKm?: number
+  status: 'ACTIVE' | 'INACTIVE'
+  notes?: string
+  // Asignación vigente (si aplica)
+  driverAlias?: string
+  weeklyRate?: number
+  adminFee?: number
+  paymentWeekday?: number // 1=lun … 7=dom
+  // Documentos legales conocidos (provisionales)
+  soatExpiry?: string
+  tecnoExpiry?: string
+}
+
+const VEHICLES: VehicleSeed[] = [
+  {
+    plate: 'BCP-242', alias: 'VINOTINTO', brand: 'Renault', model: 'Symbol', year: 2004,
+    color: 'Vinotinto', currentKm: 217463, status: 'ACTIVE',
+    driverAlias: 'VINOTINTO', weeklyRate: 300000, adminFee: 0, paymentWeekday: 1,
+    soatExpiry: '2025-06-20', tecnoExpiry: '2026-04-23',
+  },
+  {
+    plate: 'BOV-856', alias: 'AZUL', brand: 'Renault', model: 'Symbol', year: 2018,
+    color: 'Azul', status: 'ACTIVE',
+    driverAlias: 'AZUL', weeklyRate: 270000, adminFee: 60000, paymentWeekday: 4,
+    soatExpiry: '2026-05-02', tecnoExpiry: '2025-10-23',
+  },
+  {
+    plate: 'BYK-745', alias: 'PROFE', brand: 'Renault', model: 'Symbol', year: 2004,
+    color: 'Gris', currentKm: 133393, status: 'ACTIVE',
+    driverAlias: 'PROFE', weeklyRate: 255000, adminFee: 55000, paymentWeekday: 4,
+    soatExpiry: '2026-01-12', tecnoExpiry: '2025-08-07',
+  },
+  {
+    plate: 'CVD-343', alias: 'RAUL', brand: 'Chevrolet', model: 'Aveo',
+    color: 'Gris', currentKm: 197530, status: 'ACTIVE',
+    driverAlias: 'RAUL', weeklyRate: 270000, adminFee: 0, paymentWeekday: 7,
+  },
+  {
+    plate: 'BPN-190', alias: 'POLO', brand: 'Volkswagen', model: 'Polo',
+    color: 'Blanco', status: 'INACTIVE',
+    notes: 'No está operando (sin conductor asignado desde ~sep 2025). Registrado para historial.',
+  },
+]
 
 async function main() {
-  console.log('Cargando vehículos...')
+  console.log('▶ Seed FlotaManager\n')
 
-  const vehicles = [
-    { plate: 'BCP-242', alias: 'VINOTINTO', brand: 'Renault',    model: 'Symbol', color: 'Vinotinto', currentKm: 217463 },
-    { plate: 'BOV-856', alias: 'AZUL',      brand: 'Renault',    model: 'Symbol', color: 'Azul' },
-    { plate: 'BYK-745', alias: 'PROFE',     brand: 'Renault',    model: 'Symbol', color: 'Gris',      currentKm: 133393 },
-    { plate: 'CVD-343', alias: 'RAUL',      brand: 'Chevrolet',  model: 'Aveo',   color: 'Gris',      currentKm: 197530 },
-    { plate: 'BPN-190', alias: 'POLO',      brand: 'Volkswagen', model: 'Polo',   color: 'Blanco' },
-  ]
+  // ── Usuarios base ──────────────────────────────────────────────
+  const ownerEmail = process.env.OWNER_EMAIL!
+  const adminEmail = process.env.ADMIN_EMAIL!
+  const ownerPass = process.env.OWNER_PASSWORD || 'cambiar123'
+  const adminPass = process.env.ADMIN_PASSWORD || 'cambiar123'
 
-  for (const v of vehicles) {
-    await db.vehicle.upsert({
-      where:  { plate: v.plate },
-      update: {},
-      create: { ...v, status: 'ACTIVE' },
+  const owner = await db.user.upsert({
+    where: { email: ownerEmail },
+    update: { role: 'OWNER', name: 'Carlos Andrés Torres', isActive: true },
+    create: {
+      email: ownerEmail, name: 'Carlos Andrés Torres', role: 'OWNER',
+      passwordHash: await bcrypt.hash(ownerPass, 10),
+    },
+  })
+  await db.user.upsert({
+    where: { email: adminEmail },
+    update: { role: 'ADMIN', name: 'Sara Yepes Zapata', isActive: true },
+    create: {
+      email: adminEmail, name: 'Sara Yepes Zapata', role: 'ADMIN',
+      passwordHash: await bcrypt.hash(adminPass, 10),
+    },
+  })
+  console.log(`  ✓ OWNER  ${ownerEmail}`)
+  console.log(`  ✓ ADMIN  ${adminEmail}`)
+
+  // ── Vehículos, conductores, asignaciones ──────────────────────
+  const driverTempPassword = 'flota2026'
+  for (const v of VEHICLES) {
+    const vehicle = await db.vehicle.upsert({
+      where: { plate: v.plate },
+      update: {
+        alias: v.alias, brand: v.brand, model: v.model, year: v.year ?? null,
+        color: v.color, status: v.status, notes: v.notes ?? null,
+        ...(v.currentKm ? { currentKm: v.currentKm } : {}),
+      },
+      create: {
+        plate: v.plate, alias: v.alias, brand: v.brand, model: v.model,
+        year: v.year ?? null, color: v.color, status: v.status,
+        currentKm: v.currentKm ?? null, notes: v.notes ?? null,
+      },
     })
-    console.log(`  ✓ ${v.plate} (${v.alias})`)
+    console.log(`  ✓ ${v.plate} (${v.alias}) — ${v.status}`)
+
+    // Documentos legales
+    for (const [kind, expiry] of [
+      ['SOAT', v.soatExpiry],
+      ['TECNO', v.tecnoExpiry],
+    ] as const) {
+      if (!expiry) continue
+      const existing = await db.vehicleDocument.findFirst({
+        where: { vehicleId: vehicle.id, docKind: kind },
+      })
+      const [y, m, d] = expiry.split('-').map(Number)
+      const data = { expiryDate: calendarDate(y, m, d) }
+      if (existing) await db.vehicleDocument.update({ where: { id: existing.id }, data })
+      else await db.vehicleDocument.create({ data: { vehicleId: vehicle.id, docKind: kind, ...data } })
+    }
+
+    // Conductor + asignación
+    if (v.driverAlias && v.weeklyRate) {
+      const [firstName, lastName] = ['Conductor', v.driverAlias]
+      let driver = await db.driver.findFirst({
+        where: { firstName, lastName },
+      })
+      if (!driver) {
+        driver = await db.driver.create({
+          data: { firstName, lastName, status: v.status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE' },
+        })
+      }
+
+      // Cuenta de acceso del conductor (rol DRIVER)
+      const driverEmail = `${v.driverAlias.toLowerCase()}@flota.local`
+      await db.user.upsert({
+        where: { email: driverEmail },
+        update: { driverId: driver.id, isActive: v.status === 'ACTIVE' },
+        create: {
+          email: driverEmail,
+          name: `${firstName} ${lastName}`,
+          role: 'DRIVER',
+          driverId: driver.id,
+          isActive: v.status === 'ACTIVE',
+          mustChangePassword: true,
+          passwordHash: await bcrypt.hash(driverTempPassword, 10),
+        },
+      })
+
+      // Asignación vigente
+      const existing = await db.vehicleAssignment.findFirst({
+        where: { vehicleId: vehicle.id, isCurrent: true },
+      })
+      const assignmentData = {
+        weeklyRate: v.weeklyRate,
+        adminFee: v.adminFee ?? 0,
+        paymentWeekday: v.paymentWeekday ?? null,
+        notes: 'Cuota PROVISIONAL — confirmar con el dueño.',
+      }
+      if (existing) {
+        await db.vehicleAssignment.update({
+          where: { id: existing.id },
+          data: { ...assignmentData, driverId: driver.id },
+        })
+      } else {
+        await db.vehicleAssignment.create({
+          data: {
+            vehicleId: vehicle.id,
+            driverId: driver.id,
+            startDate: calendarDate(2025, 1, 1),
+            isCurrent: true,
+            ...assignmentData,
+          },
+        })
+      }
+      console.log(`      conductor ${v.driverAlias} · cuota $${v.weeklyRate.toLocaleString('es-CO')} · ${driverEmail}`)
+    }
   }
 
-  console.log('Seed completado.')
+  console.log(`\n  Contraseña temporal de los conductores: "${driverTempPassword}" (deben cambiarla al entrar)`)
+  console.log('\n✅ Seed completado.')
+  void owner
 }
 
 main()
-  .catch(console.error)
+  .catch((e) => {
+    console.error('❌ Seed falló:', e)
+    process.exit(1)
+  })
   .finally(() => db.$disconnect())

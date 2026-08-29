@@ -134,17 +134,20 @@ Opera el día a día. Puede:
 |---|---|---|
 | Framework | Next.js 16 (App Router, RSC) | se mantiene |
 | Lenguaje | TypeScript estricto | sin `any` |
-| Base de datos | **PostgreSQL** (Neon serverless, free tier) | reemplaza SQLite en P1 |
+| Base de datos | **PostgreSQL** (Supabase, free tier) | reemplaza SQLite en P1. Prisma 7 sin `url` en el schema: adapter `@prisma/adapter-pg` en runtime, `DIRECT_URL` para migraciones |
 | ORM | Prisma 7 | se elimina el adapter `better-sqlite3` |
-| Auth | NextAuth v5 + `CredentialsProvider` + `bcrypt` | tabla `User` real, 3 roles en el JWT |
+| Auth | NextAuth v5 + `CredentialsProvider` + `bcryptjs` | tabla `User` real, 3 roles en el JWT. Config partida: `auth.config.ts` (Edge, middleware) + `auth.ts` (Node, provider con BD) |
 | Validación | **Zod** en todos los bordes de API; schemas compartidos con formularios |
-| Almacenamiento de archivos | **Cloudflare R2** (S3-compatible, sin costo de egreso) — alt: Supabase Storage | abstracción `lib/storage/` con driver local para desarrollo |
-| UI | shadcn/ui + Tailwind v4 | se mantiene |
-| Gráficas | Recharts | se corrige el bug de color |
+| Almacenamiento de archivos | **Supabase Storage** (bucket privado `flota`, S3-compatible) | abstracción `lib/storage/` con driver `supabase` y driver `local` para desarrollo |
+| UI | shadcn/ui + Tailwind v4 | se mantiene. Colores de gráficas: `var(--token)` directo (las CSS vars son `oklch`, no `H S L`) |
+| Gráficas | Recharts | |
 | Tablas | TanStack Table | |
-| Tiempo real | auto-revalidación (15–20s) + push (Resend email / WhatsApp) | Supabase Realtime o Pusher solo si se necesita push instantáneo en pantalla |
-| Email | Resend | alertas y notificaciones |
-| Deploy | Vercel (app) + Neon (DB) + R2 (archivos) | alternativa: todo en Railway/VPS |
+| Tiempo real | **Supabase Realtime** (websockets sobre cambios de Postgres) | fallback: auto-revalidación 15–20s |
+| Email | Resend | alertas y notificaciones (fase 7) |
+| Notificaciones | **WhatsApp** (API Business) | canal principal de avisos al owner |
+| Deploy | Vercel (app) + Supabase (DB + Storage + Realtime) | alternativa: todo en Railway/VPS |
+
+**Enums:** valores en inglés (convención de código, ej. `TxKind.PAYMENT`); las etiquetas en español para la UI viven en `src/domain/labels.ts`.
 
 ### 3.2 Capas (hace cumplir `CLAUDE.md`)
 
@@ -750,7 +753,10 @@ Pantalla única + detalle:
 
 Cada fase: objetivo, alcance, fuera de alcance, entregable, criterios de aceptación. Estimaciones en días de desarrollo efectivo.
 
-### P0 — Higiene y fundaciones · ½ día
+> **Estado a 29 ago 2026:** P0 ✅ y P1 ✅ completados y verificados (rama `feat/v4-fundacion`).
+> Detalle de lo hecho y lo que sigue: ver `HANDOFF.md`.
+
+### P0 — Higiene y fundaciones · ½ día — ✅ HECHO
 
 **Objetivo:** dejar el repositorio sano antes de construir.
 **Alcance:**
@@ -762,7 +768,7 @@ Cada fase: objetivo, alcance, fuera de alcance, entregable, criterios de aceptac
 
 **Criterios de aceptación:** `git status` limpio salvo la rama; `npm run lint` sin errores; `npm run build` verde; ningún secreto ni binario de datos rastreado.
 
-### P1 — Fundación de datos · 4–6 días
+### P1 — Fundación de datos · 4–6 días — ✅ HECHO
 
 **Objetivo:** base de datos definitiva poblada con todo lo que existe hoy.
 **Alcance:**
@@ -899,16 +905,19 @@ Cada fase: objetivo, alcance, fuera de alcance, entregable, criterios de aceptac
 
 | Variable | Uso |
 |---|---|
-| `DATABASE_URL` | Postgres (Neon) |
+| `DATABASE_URL` | Postgres — pooler modo transacción (Supabase, :6543) |
+| `DIRECT_URL` | Postgres — pooler modo sesión (:5432), para migraciones |
+| `SUPABASE_URL` / `SUPABASE_SECRET_KEY` / `SUPABASE_STORAGE_BUCKET` | Storage + Realtime |
+| `STORAGE_DRIVER` | `supabase` \| `local` |
 | `NEXTAUTH_SECRET` / `NEXTAUTH_URL` | NextAuth |
-| `R2_ACCOUNT_ID` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_BUCKET` | almacenamiento |
-| `RESEND_API_KEY` / `MAIL_FROM` | email |
-| `WHATSAPP_*` | canal WhatsApp (fase 7, opcional) |
-| `OWNER_EMAIL` / `ADMIN_EMAIL` | destinatarios de alertas por defecto |
+| `RESEND_API_KEY` / `MAIL_FROM` | email (fase 7) |
+| `WHATSAPP_API_URL` / `WHATSAPP_API_TOKEN` | canal WhatsApp (fase 7) |
+| `OWNER_EMAIL` / `OWNER_PASSWORD` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` | usuarios sembrados |
 
-Validación en `src/lib/env.ts` al arrancar: si falta una variable crítica, la app falla explícito en desarrollo.
+Plantilla en `.env.example`. Validación en `src/lib/env.ts` al arrancar.
 
-Deploy sugerido: **Vercel** (app) + **Neon** (Postgres) + **Cloudflare R2** (archivos) + **Resend** (email). Alternativa self-host: Railway o VPS con Postgres + Litestream/backups.
+Deploy: **Vercel** (app) + **Supabase** (Postgres + Storage + Realtime) + **Resend** (email).
+Proyecto Supabase: `flotamanager` (org `sinhumo`, región us-east-1). Alternativa self-host: Railway o VPS.
 
 ---
 

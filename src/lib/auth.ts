@@ -1,24 +1,11 @@
 import NextAuth from 'next-auth'
 import Credentials from 'next-auth/providers/credentials'
-
-const USERS = [
-  {
-    id: '1',
-    name: 'Carlos Torres',
-    email: process.env.OWNER_EMAIL!,
-    password: process.env.OWNER_PASSWORD!,
-    role: 'OWNER' as const,
-  },
-  {
-    id: '2',
-    name: 'Sara Yepes',
-    email: process.env.ADMIN_EMAIL!,
-    password: process.env.ADMIN_PASSWORD!,
-    role: 'ADMIN' as const,
-  },
-]
+import bcrypt from 'bcryptjs'
+import { db } from '@/lib/db'
+import { authConfig } from '@/lib/auth.config'
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
+  ...authConfig,
   providers: [
     Credentials({
       credentials: {
@@ -26,25 +13,27 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: 'Contraseña', type: 'password' },
       },
       async authorize(credentials) {
-        const user = USERS.find(
-          (u) =>
-            u.email === credentials?.email &&
-            u.password === credentials?.password
-        )
-        if (!user) return null
-        return { id: user.id, name: user.name, email: user.email, role: user.role }
+        const email = String(credentials?.email ?? '').toLowerCase().trim()
+        const password = String(credentials?.password ?? '')
+        if (!email || !password) return null
+
+        const user = await db.user.findUnique({ where: { email } })
+        if (!user || !user.isActive) return null
+
+        const ok = await bcrypt.compare(password, user.passwordHash)
+        if (!ok) return null
+
+        await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
+
+        return {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          driverId: user.driverId,
+          mustChangePassword: user.mustChangePassword,
+        }
       },
     }),
   ],
-  callbacks: {
-    jwt({ token, user }) {
-      if (user) token.role = (user as typeof USERS[0]).role
-      return token
-    },
-    session({ session, token }) {
-      if (session.user) session.user.role = token.role as 'OWNER' | 'ADMIN'
-      return session
-    },
-  },
-  pages: { signIn: '/login' },
 })

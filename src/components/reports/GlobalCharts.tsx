@@ -34,7 +34,7 @@ export function VehicleBarChart({ data }: { data: VehicleBar[] }) {
   return (
     <ResponsiveContainer width="100%" height={220}>
       <BarChart data={data} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} barCategoryGap="25%">
-        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
         <XAxis dataKey="alias" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
         <YAxis
           tickFormatter={v => `$${(v / 1_000_000).toFixed(1)}M`}
@@ -42,7 +42,7 @@ export function VehicleBarChart({ data }: { data: VehicleBar[] }) {
           axisLine={false} tickLine={false}
           width={48}
         />
-        <Tooltip content={<BarTooltip />} cursor={{ fill: 'hsl(var(--muted))' }} />
+        <Tooltip content={<BarTooltip />} cursor={{ fill: 'var(--muted)' }} />
         <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
         <Bar dataKey="income"  name="Ingresos" fill="#10b981" radius={[4,4,0,0]} maxBarSize={28} />
         <Bar dataKey="expense" name="Gastos"   fill="#f43f5e" radius={[4,4,0,0]} maxBarSize={28} />

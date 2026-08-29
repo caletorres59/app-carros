@@ -1,5 +1,5 @@
 import { auth } from '@/lib/auth'
-import { db } from '@/lib/db'
+import { getDashboard } from '@/lib/services/dashboard'
 import { formatCurrency } from '@/lib/utils'
 import { Car, ArrowLeftRight, CalendarDays, TrendingUp, AlertCircle, Plus } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
@@ -13,20 +13,7 @@ export default async function DashboardPage() {
   const isOwner = session?.user?.role === 'OWNER'
   const firstName = session?.user?.name?.split(' ')[0]
 
-  const [vehicles, txThisMonth] = await Promise.all([
-    db.vehicle.findMany({ orderBy: { alias: 'asc' } }),
-    db.transaction.findMany({
-      where: {
-        date: {
-          gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-          lt:  new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1),
-        },
-      },
-    }),
-  ])
-
-  const activeVehicles = vehicles.filter(v => v.status === 'ACTIVE')
-  const incomeMonth  = txThisMonth.filter(t => t.type === 'INCOME').reduce((s, t) => s + t.amount, 0)
+  const { activeVehicles, txCount, incomeMonth, workedThisMonth } = await getDashboard()
 
   return (
     <div className="p-4 md:p-8 max-w-5xl mx-auto space-y-8">
@@ -75,7 +62,7 @@ export default async function DashboardPage() {
                 <ArrowLeftRight className="h-3.5 w-3.5 text-violet-600" />
               </div>
             </div>
-            <p className="text-3xl font-bold tracking-tight">{txThisMonth.length}</p>
+            <p className="text-3xl font-bold tracking-tight">{txCount}</p>
             <p className="text-xs text-muted-foreground mt-1">este mes</p>
           </CardContent>
         </Card>
@@ -88,7 +75,7 @@ export default async function DashboardPage() {
                 <CalendarDays className="h-3.5 w-3.5 text-green-600" />
               </div>
             </div>
-            <p className="text-3xl font-bold tracking-tight">—</p>
+            <p className="text-3xl font-bold tracking-tight">{workedThisMonth}</p>
             <p className="text-xs text-muted-foreground mt-1">trabajados</p>
           </CardContent>
         </Card>

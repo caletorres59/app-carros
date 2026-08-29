@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
-import { db } from '@/lib/db'
+import { updateVehicle } from '@/lib/services/vehicles'
+import { toErrorResponse } from '@/domain/errors'
 
 interface Params {
   params: Promise<{ id: string }>
@@ -9,22 +10,21 @@ interface Params {
 export async function PATCH(req: NextRequest, { params }: Params) {
   const session = await auth()
   if (!session) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+  if (session.user.role === 'DRIVER') return NextResponse.json({ error: 'No autorizado' }, { status: 403 })
 
-  const { id } = await params
-  const body = await req.json()
-
-  const { status, currentKm, soatExpiry, tecnoExpiry, notes } = body
-
-  const vehicle = await db.vehicle.update({
-    where: { id },
-    data: {
-      ...(status     !== undefined && { status }),
-      ...(currentKm  !== undefined && { currentKm: currentKm ? Number(currentKm) : null }),
-      ...(soatExpiry !== undefined && { soatExpiry: soatExpiry ? new Date(soatExpiry) : null }),
-      ...(tecnoExpiry !== undefined && { tecnoExpiry: tecnoExpiry ? new Date(tecnoExpiry) : null }),
-      ...(notes      !== undefined && { notes: notes || null }),
-    },
-  })
-
-  return NextResponse.json(vehicle)
+  try {
+    const { id } = await params
+    const body = await req.json()
+    const vehicle = await updateVehicle(id, {
+      status: body.status,
+      currentKm: body.currentKm,
+      soatExpiry: body.soatExpiry,
+      tecnoExpiry: body.tecnoExpiry,
+      notes: body.notes,
+    })
+    return NextResponse.json(vehicle)
+  } catch (e) {
+    const { status, message } = toErrorResponse(e)
+    return NextResponse.json({ error: message }, { status })
+  }
 }
