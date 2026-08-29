@@ -6,16 +6,17 @@ import { signOut } from 'next-auth/react'
 import { cn } from '@/lib/utils'
 import {
   Car, LayoutDashboard, ArrowLeftRight,
-  CalendarDays, LogOut, Menu, X,
+  CalendarDays, LogOut, Menu, X, BarChart2,
 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 
 const NAV_ITEMS = [
-  { href: '/',               label: 'Dashboard',     icon: LayoutDashboard },
-  { href: '/vehicles',       label: 'Vehículos',     icon: Car },
-  { href: '/transactions',   label: 'Transacciones', icon: ArrowLeftRight },
-  { href: '/worked-days',    label: 'Días trabajados', icon: CalendarDays },
+  { href: '/',             label: 'Dashboard',       icon: LayoutDashboard },
+  { href: '/vehicles',     label: 'Vehículos',       icon: Car },
+  { href: '/transactions', label: 'Transacciones',   icon: ArrowLeftRight },
+  { href: '/reports',      label: 'Reportes',        icon: BarChart2 },
+  { href: '/worked-days',  label: 'Días trabajados', icon: CalendarDays },
 ]
 
 interface Props {
@@ -23,20 +24,22 @@ interface Props {
   userRole: string
 }
 
-export function Sidebar({ userName, userRole }: Props) {
-  const pathname = usePathname()
-  const [mobileOpen, setMobileOpen] = useState(false)
+interface NavLinksProps {
+  pathname: string
+  onNavigate: () => void
+}
 
-  const NavLinks = () => (
+function NavLinks({ pathname, onNavigate }: NavLinksProps) {
+  return (
     <nav className="flex-1 space-y-1 px-2">
       {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
         <Link
           key={href}
           href={href}
-          onClick={() => setMobileOpen(false)}
+          onClick={onNavigate}
           className={cn(
             'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
-            pathname === href
+            pathname === href || (href !== '/' && pathname.startsWith(href))
               ? 'bg-primary text-primary-foreground'
               : 'text-muted-foreground hover:bg-muted hover:text-foreground'
           )}
@@ -47,8 +50,10 @@ export function Sidebar({ userName, userRole }: Props) {
       ))}
     </nav>
   )
+}
 
-  const UserFooter = () => (
+function UserFooter({ userName, userRole }: Props) {
+  return (
     <div className="border-t p-3 space-y-1">
       <div className="px-3 py-1">
         <p className="text-sm font-medium truncate">{userName}</p>
@@ -65,6 +70,11 @@ export function Sidebar({ userName, userRole }: Props) {
       </button>
     </div>
   )
+}
+
+export function Sidebar({ userName, userRole }: Props) {
+  const pathname = usePathname()
+  const [mobileOpen, setMobileOpen] = useState(false)
 
   return (
     <>
@@ -77,9 +87,9 @@ export function Sidebar({ userName, userRole }: Props) {
           <span className="font-semibold text-sm">FlotaManager</span>
         </div>
         <div className="flex-1 py-3 overflow-y-auto">
-          <NavLinks />
+          <NavLinks pathname={pathname} onNavigate={() => setMobileOpen(false)} />
         </div>
-        <UserFooter />
+        <UserFooter userName={userName} userRole={userRole} />
       </aside>
 
       {/* Mobile top bar */}
@@ -115,9 +125,9 @@ export function Sidebar({ userName, userRole }: Props) {
               </Button>
             </div>
             <div className="flex-1 py-3">
-              <NavLinks />
+              <NavLinks pathname={pathname} onNavigate={() => setMobileOpen(false)} />
             </div>
-            <UserFooter />
+            <UserFooter userName={userName} userRole={userRole} />
           </aside>
         </div>
       )}
