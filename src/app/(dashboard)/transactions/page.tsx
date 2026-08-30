@@ -81,6 +81,9 @@ export default async function TransactionsPage() {
                     {t.category || TX_KIND_LABEL[t.kind]}
                     {t.notes ? ` · ${t.notes}` : ''}
                   </p>
+                  {t.direction === 'OUT' && t._count.documentLinks === 0 && (
+                    <p className="text-xs text-amber-600 font-medium mt-0.5">Sin factura</p>
+                  )}
                 </div>
                 <div className="text-right shrink-0">
                   <p className={cn('font-semibold text-sm', t.direction === 'IN' ? 'text-emerald-700' : 'text-red-700')}>

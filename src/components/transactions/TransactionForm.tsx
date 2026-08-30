@@ -47,7 +47,11 @@ export function TransactionForm({ defaultVehicleId }: Props) {
     pendingAmount: '',
     km: '',
     notes: '',
+    vendorName: '',
+    nextServiceKm: '',
+    nextServiceDate: '',
   })
+  const [invoice, setInvoice] = useState<File | null>(null)
 
   useEffect(() => {
     fetch('/api/vehicles')
@@ -68,29 +72,43 @@ export function TransactionForm({ defaultVehicleId }: Props) {
     if (!form.amount || Number(form.amount) <= 0) return setError('Ingresa un monto válido')
 
     setLoading(true)
-    const res = await fetch('/api/transactions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        vehicleId: form.vehicleId,
-        date: form.date,
-        kind: form.kind,
-        category: form.category || null,
-        amount: Number(form.amount.replace(/\./g, '')),
-        pendingAmount: Number((form.pendingAmount || '0').replace(/\./g, '')),
-        km: form.km ? Number(form.km) : undefined,
-        notes: form.notes || null,
-      }),
-    })
-    setLoading(false)
+    try {
+      let invoiceKey: string | null = null
+      if (invoice && form.kind !== 'PAYMENT') {
+        const fd = new FormData()
+        fd.append('files', invoice)
+        const up = await fetch('/api/facturas/upload', { method: 'POST', body: fd })
+        const upBody = await up.json()
+        if (!up.ok) throw new Error(upBody.error ?? 'No se pudo subir la factura')
+        invoiceKey = upBody.invoiceKey
+      }
 
-    if (!res.ok) {
+      const res = await fetch('/api/transactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          vehicleId: form.vehicleId,
+          date: form.date,
+          kind: form.kind,
+          category: form.category || null,
+          amount: Number(form.amount.replace(/\./g, '')),
+          pendingAmount: Number((form.pendingAmount || '0').replace(/\./g, '')),
+          km: form.km ? Number(form.km) : undefined,
+          notes: form.notes || null,
+          invoiceKey,
+          vendorName: form.kind === 'MAINTENANCE' && form.vendorName ? form.vendorName : undefined,
+          nextServiceKm: form.kind === 'MAINTENANCE' && form.nextServiceKm ? Number(form.nextServiceKm) : undefined,
+          nextServiceDate: form.kind === 'MAINTENANCE' && form.nextServiceDate ? form.nextServiceDate : undefined,
+        }),
+      })
       const data = await res.json().catch(() => ({}))
-      return setError(data.error ?? 'Error al guardar')
+      if (!res.ok) throw new Error(data.error ?? 'Error al guardar')
+      router.push('/transactions')
+      router.refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error inesperado')
+      setLoading(false)
     }
-
-    router.push('/transactions')
-    router.refresh()
   }
 
   const categories = TRANSACTION_CATEGORIES[form.kind] ?? []
@@ -211,6 +229,63 @@ export function TransactionForm({ defaultVehicleId }: Props) {
           rows={2}
         />
       </div>
+
+      {form.kind !== 'PAYMENT' && (
+        <div className="space-y-1.5">
+          <Label htmlFor="invoice">
+            Factura <span className="text-muted-foreground font-normal">(opcional — foto o PDF)</span>
+          </Label>
+          <Input
+            id="invoice"
+            type="file"
+            accept="image/*,application/pdf"
+            capture="environment"
+            onChange={(e) => setInvoice(e.target.files?.[0] ?? null)}
+          />
+        </div>
+      )}
+
+      {form.kind === 'MAINTENANCE' && (
+        <div className="space-y-3 rounded-xl border p-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="vendorName">
+              Taller / proveedor <span className="text-muted-foreground font-normal">(opcional)</span>
+            </Label>
+            <Input
+              id="vendorName"
+              placeholder="Ej: Ivan Torres"
+              value={form.vendorName}
+              onChange={(e) => set('vendorName', e.target.value)}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="nextServiceKm">
+                Próximo servicio (km) <span className="text-muted-foreground font-normal">(opc.)</span>
+              </Label>
+              <Input
+                id="nextServiceKm"
+                type="number"
+                inputMode="numeric"
+                placeholder="210000"
+                value={form.nextServiceKm}
+                onChange={(e) => set('nextServiceKm', e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="nextServiceDate">
+                Próximo servicio (fecha) <span className="text-muted-foreground font-normal">(opc.)</span>
+              </Label>
+              <Input
+                id="nextServiceDate"
+                type="date"
+                value={form.nextServiceDate}
+                onChange={(e) => set('nextServiceDate', e.target.value)}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 

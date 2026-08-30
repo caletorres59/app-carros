@@ -11,6 +11,11 @@ export const createTransactionSchema = z.object({
   category: z.string().trim().min(1).max(120).nullish(),
   km: z.coerce.number().int().positive().nullish(),
   notes: z.string().trim().max(2000).nullish(),
+  // Factura y datos de mantenimiento (opcionales)
+  invoiceKey: z.string().trim().min(1).max(400).nullish(),
+  vendorName: z.string().trim().min(1).max(160).nullish(),
+  nextServiceKm: z.coerce.number().int().positive().nullish(),
+  nextServiceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida').nullish(),
 })
 
 export type CreateTransactionInput = z.infer<typeof createTransactionSchema>

@@ -37,6 +37,7 @@ export async function listTransactions(params: ListParams = {}) {
     include: {
       vehicle: { select: { plate: true, alias: true } },
       driver: { select: { firstName: true, lastName: true } },
+      _count: { select: { documentLinks: true } },
     },
     orderBy: { date: 'desc' },
     take: params.take ?? 100,
@@ -107,9 +108,28 @@ export async function createTransaction(input: CreateTransactionInput & { create
         category: category ?? 'Otro',
         description: notes ?? category ?? 'Mantenimiento',
         cost: input.amount,
+        vendorName: input.vendorName ?? null,
+        nextServiceKm: input.nextServiceKm ?? null,
+        nextServiceDate: input.nextServiceDate ? parseCalendarDate(input.nextServiceDate) : null,
         createdById: input.createdById,
       },
     })
+  }
+
+  if (input.invoiceKey && input.kind !== 'PAYMENT') {
+    const doc = await db.document.create({
+      data: {
+        kind: 'VENDOR_INVOICE',
+        title: `Factura ${tx.vehicle.plate} · ${input.date}${category ? ` · ${category}` : ''}`,
+        storageKey: input.invoiceKey,
+        vehicleId: input.vehicleId,
+        vendorName: input.vendorName ?? null,
+        amount: input.amount,
+        issueDate: date,
+        uploadedById: input.createdById,
+      },
+    })
+    await db.documentLink.create({ data: { documentId: doc.id, transactionId: tx.id } })
   }
 
   if (weeklyChargeId) await recalcWeeklyCharge(weeklyChargeId)
