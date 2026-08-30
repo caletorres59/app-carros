@@ -22,6 +22,14 @@ Commits en la rama, **sin push todavía**. `build` · `lint` · `tsc` verdes.
 - Servicios: `src/lib/services/{documents,contracts}.ts`. RBAC:
   `documents:read/write`, `contracts:read/manage`. `GET /api/drivers` nuevo.
 
+**Prueba end-to-end en navegador con los 3 roles (30-ago):**
+- **OWNER**: `/documentos` (grilla + visor imagen/PDF), subir factura, partir en
+  línea de gasto, cargar contrato con PDF → OK.
+- **ADMIN**: ve `/documentos` y `/contratos`; el dashboard NO muestra "Ingresos"
+  (solo OWNER) → OK. Las alertas de SOAT/tecno reales aparecen.
+- **DRIVER** (`profe@flota.local`): entra a `/portal` (novedades); navegar a
+  `/documentos`, `/pagos`, `/contratos` lo redirige a `/portal` → OK.
+
 Plan detallado: `~/.claude/plans/snuggly-purring-turtle.md`.
 
 ---
