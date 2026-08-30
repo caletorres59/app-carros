@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import { signOut } from 'next-auth/react'
 import { cn } from '@/lib/utils'
 import {
-  Car, LayoutDashboard, ArrowLeftRight, HandCoins, BellRing,
+  Car, LayoutDashboard, ArrowLeftRight, HandCoins, BellRing, FileText, FileSignature,
   CalendarDays, LogOut, Menu, X, BarChart2, Wallet, Bell, Users,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -20,6 +20,8 @@ const NAV_ITEMS = [
   { href: '/novedades',     label: 'Novedades',       icon: Bell },
   { href: '/notificaciones', label: 'Avisos',         icon: BellRing },
   { href: '/drivers',       label: 'Conductores',     icon: Users },
+  { href: '/contratos',     label: 'Contratos',       icon: FileSignature },
+  { href: '/documentos',    label: 'Documentos',      icon: FileText },
   { href: '/reports',       label: 'Reportes',        icon: BarChart2 },
   { href: '/worked-days',   label: 'Días trabajados', icon: CalendarDays },
 ]
