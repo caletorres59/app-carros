@@ -755,8 +755,8 @@ Pantalla única + detalle:
 
 Cada fase: objetivo, alcance, fuera de alcance, entregable, criterios de aceptación. Estimaciones en días de desarrollo efectivo.
 
-> **Estado a 29 ago 2026:** P0 ✅ y P1 ✅ completados y verificados (rama `feat/v4-fundacion`).
-> Detalle de lo hecho y lo que sigue: ver `HANDOFF.md`.
+> **Estado a 30 ago 2026:** P0 · P1 · P2 · P3 · P4 ✅ completados y verificados
+> (rama `feat/v4-fundacion`, sin push). Sigue P5. Detalle: ver `HANDOFF.md`.
 
 ### P0 — Higiene y fundaciones · ½ día — ✅ HECHO
 
@@ -827,7 +827,14 @@ Cada fase: objetivo, alcance, fuera de alcance, entregable, criterios de aceptac
 **Entregable:** portal de conductor operativo.
 **Criterios de aceptación:** un DRIVER solo ve su pantalla de novedades (verificado con policy tests); crea novedad con 3 fotos desde el celular; owner la ve y la resuelve; se envía el email.
 
-### P4 — Pagos, cartera y cargos semanales + Dashboard Owner · 5–7 días
+### P4 — Pagos, cartera y cargos semanales + Dashboard Owner · 5–7 días — ✅ HECHO (30-ago-2026)
+
+> Notas de implementación: los avisos `payment.received` / `payment.overdue` son
+> **in-app** (`Notification`), sin email (decisión del dueño). El feed del dashboard
+> es **polling** cada 20 s (`/api/feed`), no Realtime. `weeklyRate` guarda lo que le
+> llega a Cale (Sara descuenta su fee antes de consignar). El motor generó el
+> histórico completo de cuotas → la cartera queda inflada hasta que Cale la depure.
+> Ver `HANDOFF.md`.
 
 **Objetivo:** el corazón del negocio — pagos entrantes visibles en tiempo real.
 **Alcance:**

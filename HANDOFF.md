@@ -2,13 +2,35 @@
 
 **Última sesión: 30 ago 2026** · rama `feat/v4-fundacion` · Claude Code
 
-Estado: **P0 · P1 · P2 · P3 hechos** (+ imports de WhatsApp y vista Desfases).
-**P4 EN CURSO** — plan en `~/.claude/plans/snuggly-purring-turtle.md`.
+Estado: **P0 · P1 · P2 · P3 · P4 hechos** (+ imports de WhatsApp y vista Desfases).
 Commits en la rama, **sin push todavía**. `build` · `lint` · `tsc` verdes.
+Plan de P4: `~/.claude/plans/snuggly-purring-turtle.md`.
 
 ---
 
-## 🔧 P4 — Pagos, cartera, cargos semanales y dashboard (en curso)
+## 🔧 P4 — Pagos, cartera, cargos semanales y dashboard (HECHO, 30-ago)
+
+Verificado end-to-end en el navegador como OWNER: registrar pago → cuota saldada
+→ aparece en historial + genera aviso; ajuste (día no trabajado) → baja el
+`amountDue`; dashboard con feed en vivo (polling 20s) y alertas.
+
+**Comandos nuevos:**
+- `npm run cuotas:reales` — aplica las cuotas confirmadas a las asignaciones vigentes.
+- `npm run import:whatsapp:ivantorres` — gastos de taller del Symbol.
+- `npm run charges:generate [-- --dry-run] [-- --vehicle=CVD-343]` — genera las
+  WeeklyCharge faltantes de las asignaciones vigentes.
+
+**Pendiente de Cale (revisar en la app):**
+- Cartera histórica inflada: `charges:generate` creó ~200 semanas PENDING de 2025
+  sin registro de pago → `/desfases` muestra ~$60M. Depurar con ajustes / marcar
+  semanas saldadas. (Si querés "cerrar" 2025 en bloque, se puede un `WAIVED` masivo
+  por rango — pedirlo.)
+- BYK-745: al subir la cuota $255k→$270k, varias semanas viejas quedaron PARTIAL
+  por $15k. Confirmar si históricamente sí era $255k.
+- Montos `MONTO PENDIENTE` del chat Ivan Torres (19-jun, 24-ago) → completar contra
+  los PDF "Cuenta Renault symbol …". Verificar que el gasto del 26-ago sea del Symbol.
+- Nombres reales de los 4 conductores (siguen como "Conductor ALIAS").
+- Fechas SOAT/tecno reales (las provisionales del seed disparan alertas de vencido).
 
 ### Paso 0 — Datos (HECHO, 30-ago)
 - **Cuotas reales confirmadas por Cale** (`npm run cuotas:reales`): `weeklyRate` =
@@ -26,11 +48,26 @@ Commits en la rama, **sin push todavía**. `build` · `lint` · `tsc` verdes.
   ⚠ verificar que el gasto del 26-ago sea del Symbol y no de otro carro.
 - `SUM(amount) WHERE source='import:whatsapp'` = **$5.676.500** (era $5.166.500).
 
-### Pasos 1–7 — pendientes (ver plan)
-1 motor de cargos semanales (backfill histórico completo — la cartera se va a
-inflar, Cale la depura) · 2 registrar pago con comprobante · 3 cartera semanal ·
-4 gasto/mantenimiento con factura · 5 dashboard OWNER (feed polling + alertas) ·
-6 dashboard ADMIN + avisos in-app · 7 cierre.
+### Pasos 1–7 (HECHOS)
+1. **Motor de cargos** — `src/lib/services/charges.ts` (`generateWeeklyCharges`
+   con `createMany`, `addChargeAdjustment`, `recalcWeeklyCharge`). Corrido:
+   309 WeeklyCharge (era 113). API `POST /api/charges/generate` y
+   `POST /api/charges/[id]/adjustments`.
+2. **Registrar pago** — `src/lib/services/payments.ts` (`createPayment` con
+   comprobante → `Document PAYMENT_RECEIPT`), `/pagos/nuevo` + `PagoForm`
+   (prellenado con lo que falta de la semana). `src/lib/upload.ts` compartido.
+3. **Cartera semanal** — `/pagos` (tab Cartera): semáforo por carro, selector de
+   semana, "quién no ha pagado", ajustes inline. `/pagos/historial` con filtros.
+4. **Gasto/mantenimiento con factura** — `TransactionForm` sube factura
+   (`Document VENDOR_INVOICE`) + taller / próximo servicio. Lista marca "Sin
+   factura" (solo `source='manual'`).
+5. **Dashboard OWNER** — `src/lib/services/feed.ts` + `LiveFeed` (polling 20s),
+   alertas (SOAT/tecno, mora, gastos sin factura, contratos sin doc), ingresos
+   mes vs mes anterior, ingresos por carro.
+6. **Avisos in-app** — `Notification` para OWNER/ADMIN en `payment.received` y
+   `novedad.created` (sin email). `/notificaciones` + badge en el sidebar.
+   Dashboard ADMIN: accesos rápidos + "mis últimos registros".
+7. Cierre: lint/build/tsc verdes, HANDOFF + SPEC actualizados.
 
 ---
 

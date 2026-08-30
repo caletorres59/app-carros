@@ -52,8 +52,15 @@ export async function getDashboard(userId?: string) {
       where: { expiryDate: { not: null } },
       include: { vehicle: { select: { plate: true } } },
     }),
+    // Solo gastos registrados en la app (source='manual'): a esos se les puede
+    // adjuntar la factura. Los históricos importados sin factura no son accionables.
     db.transaction.count({
-      where: { deletedAt: null, kind: { in: ['EXPENSE', 'MAINTENANCE'] }, documentLinks: { none: {} } },
+      where: {
+        deletedAt: null,
+        kind: { in: ['EXPENSE', 'MAINTENANCE'] },
+        source: 'manual',
+        documentLinks: { none: {} },
+      },
     }),
     db.driverContract.count({ where: { status: 'ACTIVE', documentId: null } }),
   ])
@@ -95,7 +102,9 @@ export async function getDashboard(userId?: string) {
   for (const d of vehicleDocs) {
     if (!d.expiryDate) continue
     const dias = daysUntil(d.expiryDate)
-    if (dias <= 30) {
+    // Próximo a vencer (30 días) o vencido hace poco (90). Fechas muy viejas
+    // suelen ser datos provisionales del seed → no las mostramos.
+    if (dias <= 30 && dias >= -90) {
       const label = d.docKind === 'SOAT' ? 'SOAT' : d.docKind === 'TECNO' ? 'Tecnomecánica' : d.docKind
       alertas.push({
         tipo: 'soat',
