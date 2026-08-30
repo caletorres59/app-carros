@@ -1,11 +1,12 @@
 import { requireCan } from '@/lib/auth/policy'
 import { getDriver } from '@/lib/services/drivers'
 import { notFound } from 'next/navigation'
-import { DRIVER_STATUS_LABEL } from '@/domain/labels'
+import { DRIVER_STATUS_LABEL, CONTRACT_STATUS_LABEL } from '@/domain/labels'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { CreateAccessForm } from '@/components/drivers/CreateAccessForm'
 import { Badge } from '@/components/ui/badge'
-import { ArrowLeft, CheckCircle2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { ArrowLeft, CheckCircle2, FileSignature, AlertTriangle } from 'lucide-react'
 import Link from 'next/link'
 
 interface Props {
@@ -19,6 +20,7 @@ export default async function DriverDetailPage({ params }: Props) {
   if (!driver) notFound()
 
   const current = driver.assignments.find((a) => a.isCurrent)
+  const activeContract = driver.contracts.find((c) => c.status === 'ACTIVE') ?? driver.contracts[0] ?? null
   const suggestedEmail = `${driver.firstName}.${driver.lastName}`
     .toLowerCase()
     .normalize('NFD')
@@ -73,6 +75,42 @@ export default async function DriverDetailPage({ params }: Props) {
           </div>
         ) : (
           <CreateAccessForm driverId={driver.id} suggestedEmail={suggestedEmail} />
+        )}
+      </section>
+
+      <section className="bg-background rounded-xl p-4 shadow-sm">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Contrato</h2>
+          <Link href={`/drivers/${driver.id}/contrato/nuevo`}>
+            <Button size="sm" variant="outline" className="gap-1.5 h-7 text-xs">
+              <FileSignature className="h-3.5 w-3.5" /> {activeContract ? 'Nuevo' : 'Cargar contrato'}
+            </Button>
+          </Link>
+        </div>
+        {activeContract ? (
+          <div className="text-sm space-y-1">
+            <p>
+              <Badge variant="secondary" className="text-xs font-normal mr-2">
+                {CONTRACT_STATUS_LABEL[activeContract.status]}
+              </Badge>
+              {formatDate(activeContract.startDate)}
+              {activeContract.endDate ? ` → ${formatDate(activeContract.endDate)}` : ' → sin fin'}
+              {' · '}
+              {formatCurrency(activeContract.weeklyRate)}/sem
+            </p>
+            {activeContract.documentId === null && (
+              <p className="flex items-center gap-1.5 text-amber-700 text-xs">
+                <AlertTriangle className="h-3.5 w-3.5" /> Sin PDF firmado adjunto
+              </p>
+            )}
+            <Link href={`/contratos`} className="text-xs text-primary hover:underline">
+              Ver todos los contratos
+            </Link>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {driver.status === 'ACTIVE' ? 'Sin contrato cargado.' : 'Sin contrato.'}
+          </p>
         )}
       </section>
     </div>

@@ -134,7 +134,7 @@ export async function getDashboard(userId?: string) {
     alertas.push({
       tipo: 'contrato',
       texto: `${contratosSinDoc} contrato${contratosSinDoc === 1 ? '' : 's'} activo sin documento`,
-      href: '/drivers',
+      href: '/contratos',
     })
   }
 

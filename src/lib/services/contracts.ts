@@ -35,6 +35,7 @@ export async function listContracts(params: ListParams = {}) {
     startDate: c.startDate,
     endDate: c.endDate,
     weeklyRate: c.weeklyRate,
+    documentId: c.documentId,
     hasDocument: c.documentId !== null,
   }))
 }

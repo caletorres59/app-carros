@@ -38,6 +38,10 @@ export async function getDriver(id: string) {
         orderBy: { startDate: 'desc' },
         include: { vehicle: { select: { plate: true, alias: true } } },
       },
+      contracts: {
+        orderBy: [{ status: 'asc' }, { startDate: 'desc' }],
+        include: { vehicle: { select: { plate: true, alias: true } } },
+      },
     },
   })
   if (!d) return null
