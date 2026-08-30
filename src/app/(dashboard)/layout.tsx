@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { countOpenNovedades } from '@/lib/services/novedades'
 import { countUnread } from '@/lib/services/notifications'
+import { getTodayPending } from '@/lib/services/worked-days'
 
 export default async function DashboardLayout({
   children,
@@ -12,9 +13,10 @@ export default async function DashboardLayout({
   const session = await auth()
   if (!session) redirect('/login')
 
-  const [openNovedades, unreadNotifs] = await Promise.all([
+  const [openNovedades, unreadNotifs, diasPendientes] = await Promise.all([
     countOpenNovedades(),
     session.user?.id ? countUnread(session.user.id) : Promise.resolve(0),
+    getTodayPending(),
   ])
 
   return (
@@ -22,7 +24,11 @@ export default async function DashboardLayout({
       <Sidebar
         userName={session.user?.name ?? ''}
         userRole={session.user?.role ?? 'ADMIN'}
-        badges={{ '/novedades': openNovedades, '/notificaciones': unreadNotifs }}
+        badges={{
+          '/novedades': openNovedades,
+          '/notificaciones': unreadNotifs,
+          '/worked-days': diasPendientes,
+        }}
       />
       <main className="flex-1 overflow-x-hidden">{children}</main>
     </div>

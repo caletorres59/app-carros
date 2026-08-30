@@ -23,6 +23,7 @@ export type Action =
   | 'desfases:read'
   | 'reports:read'
   | 'workedDays:read'
+  | 'workedDays:write'
   | 'drivers:read'
   | 'drivers:manage'
   | 'novedades:read'
@@ -45,6 +46,7 @@ const OWNER_ADMIN: Action[] = [
   'desfases:read',
   'reports:read',
   'workedDays:read',
+  'workedDays:write',
   'drivers:read',
   'drivers:manage',
   'novedades:read',
