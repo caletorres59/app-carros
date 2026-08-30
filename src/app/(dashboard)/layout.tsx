@@ -2,6 +2,7 @@ import { auth } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { countOpenNovedades } from '@/lib/services/novedades'
+import { countUnread } from '@/lib/services/notifications'
 
 export default async function DashboardLayout({
   children,
@@ -11,18 +12,19 @@ export default async function DashboardLayout({
   const session = await auth()
   if (!session) redirect('/login')
 
-  const openNovedades = await countOpenNovedades()
+  const [openNovedades, unreadNotifs] = await Promise.all([
+    countOpenNovedades(),
+    session.user?.id ? countUnread(session.user.id) : Promise.resolve(0),
+  ])
 
   return (
     <div className="flex min-h-screen bg-muted/30">
       <Sidebar
         userName={session.user?.name ?? ''}
         userRole={session.user?.role ?? 'ADMIN'}
-        openNovedades={openNovedades}
+        badges={{ '/novedades': openNovedades, '/notificaciones': unreadNotifs }}
       />
-      <main className="flex-1 overflow-x-hidden">
-        {children}
-      </main>
+      <main className="flex-1 overflow-x-hidden">{children}</main>
     </div>
   )
 }

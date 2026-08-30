@@ -5,41 +5,45 @@ import { usePathname } from 'next/navigation'
 import { signOut } from 'next-auth/react'
 import { cn } from '@/lib/utils'
 import {
-  Car, LayoutDashboard, ArrowLeftRight, HandCoins,
+  Car, LayoutDashboard, ArrowLeftRight, HandCoins, BellRing,
   CalendarDays, LogOut, Menu, X, BarChart2, Wallet, Bell, Users,
 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 
 const NAV_ITEMS = [
-  { href: '/',             label: 'Dashboard',       icon: LayoutDashboard },
-  { href: '/vehicles',     label: 'Vehículos',       icon: Car },
-  { href: '/pagos',        label: 'Pagos',           icon: HandCoins },
-  { href: '/transactions', label: 'Transacciones',   icon: ArrowLeftRight },
-  { href: '/desfases',     label: 'Desfases',        icon: Wallet },
-  { href: '/novedades',    label: 'Novedades',       icon: Bell },
-  { href: '/drivers',      label: 'Conductores',     icon: Users },
-  { href: '/reports',      label: 'Reportes',        icon: BarChart2 },
-  { href: '/worked-days',  label: 'Días trabajados', icon: CalendarDays },
+  { href: '/',              label: 'Dashboard',       icon: LayoutDashboard },
+  { href: '/vehicles',      label: 'Vehículos',       icon: Car },
+  { href: '/pagos',         label: 'Pagos',           icon: HandCoins },
+  { href: '/transactions',  label: 'Transacciones',   icon: ArrowLeftRight },
+  { href: '/desfases',      label: 'Desfases',        icon: Wallet },
+  { href: '/novedades',     label: 'Novedades',       icon: Bell },
+  { href: '/notificaciones', label: 'Avisos',         icon: BellRing },
+  { href: '/drivers',       label: 'Conductores',     icon: Users },
+  { href: '/reports',       label: 'Reportes',        icon: BarChart2 },
+  { href: '/worked-days',   label: 'Días trabajados', icon: CalendarDays },
 ]
+
+type Badges = Record<string, number>
 
 interface Props {
   userName: string
   userRole: string
-  openNovedades?: number
+  badges?: Badges
 }
 
 interface NavLinksProps {
   pathname: string
-  openNovedades: number
+  badges: Badges
   onNavigate: () => void
 }
 
-function NavLinks({ pathname, openNovedades, onNavigate }: NavLinksProps) {
+function NavLinks({ pathname, badges, onNavigate }: NavLinksProps) {
   return (
     <nav className="flex-1 space-y-1 px-2">
       {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
         const active = pathname === href || (href !== '/' && pathname.startsWith(href))
+        const count = badges[href] ?? 0
         return (
           <Link
             key={href}
@@ -54,14 +58,14 @@ function NavLinks({ pathname, openNovedades, onNavigate }: NavLinksProps) {
           >
             <Icon className="h-4 w-4 shrink-0" />
             <span className="flex-1">{label}</span>
-            {href === '/novedades' && openNovedades > 0 && (
+            {count > 0 && (
               <span
                 className={cn(
                   'text-xs font-semibold rounded-full px-1.5 min-w-[1.25rem] text-center',
                   active ? 'bg-primary-foreground text-primary' : 'bg-red-100 text-red-700'
                 )}
               >
-                {openNovedades}
+                {count}
               </span>
             )}
           </Link>
@@ -91,7 +95,7 @@ function UserFooter({ userName, userRole }: Props) {
   )
 }
 
-export function Sidebar({ userName, userRole, openNovedades = 0 }: Props) {
+export function Sidebar({ userName, userRole, badges = {} }: Props) {
   const pathname = usePathname()
   const [mobileOpen, setMobileOpen] = useState(false)
 
@@ -106,7 +110,7 @@ export function Sidebar({ userName, userRole, openNovedades = 0 }: Props) {
           <span className="font-semibold text-sm">FlotaManager</span>
         </div>
         <div className="flex-1 py-3 overflow-y-auto">
-          <NavLinks pathname={pathname} openNovedades={openNovedades} onNavigate={() => setMobileOpen(false)} />
+          <NavLinks pathname={pathname} badges={badges} onNavigate={() => setMobileOpen(false)} />
         </div>
         <UserFooter userName={userName} userRole={userRole} />
       </aside>
@@ -144,7 +148,7 @@ export function Sidebar({ userName, userRole, openNovedades = 0 }: Props) {
               </Button>
             </div>
             <div className="flex-1 py-3">
-              <NavLinks pathname={pathname} openNovedades={openNovedades} onNavigate={() => setMobileOpen(false)} />
+              <NavLinks pathname={pathname} badges={badges} onNavigate={() => setMobileOpen(false)} />
             </div>
             <UserFooter userName={userName} userRole={userRole} />
           </aside>
