@@ -15,22 +15,32 @@ Verificado end-to-end en el navegador como OWNER: registrar pago → cuota salda
 `amountDue`; dashboard con feed en vivo (polling 20s) y alertas.
 
 **Comandos nuevos:**
-- `npm run cuotas:reales` — aplica las cuotas confirmadas a las asignaciones vigentes.
-- `npm run import:whatsapp:ivantorres` — gastos de taller del Symbol.
-- `npm run charges:generate [-- --dry-run] [-- --vehicle=CVD-343]` — genera las
-  WeeklyCharge faltantes de las asignaciones vigentes.
+- `npm run cuotas:reales` — aplica las cuotas confirmadas a las asignaciones
+  vigentes (NO re-precia el histórico).
+- `npm run import:whatsapp:ivantorres` — gastos de taller (vinotinto ÷2, azul completo).
+- `npm run docs:legales` — fechas SOAT/tecno de los 4 carros (del chat Carros bogota).
+- `npm run charges:generate` — genera la cuota de la **semana en curso** (no
+  backfillea el histórico; `-- --weeks-back=N` para semanas recientes).
+- `npm run p4:corregir` — script puntual de la corrección del 30-ago (ya corrido).
+
+**Corrección 30-ago (Cale: "solo lo real que hay en los archivos, nada inflado"):**
+- Se borraron las ~196 WeeklyCharge del backfill histórico. Quedan solo las 113
+  que vienen de los imports (con pago) + la semana en curso. **Cartera real ≈
+  $3.847.000** (PENDING+PARTIAL) — son pagos provisionales de WhatsApp por debajo
+  de la cuota; se cierran cuando Cale confirme los montos reales.
+- BYK-745: cuotas históricas a base **$255.000** (era $255k y subió a $270k; la
+  nueva rige de aquí en adelante).
+- Ivan Torres 24 y 26-ago → **BOV-856 (Symbol azul)**, monto completo (no sociedad).
+  El 26-ago = $400.000. El 24-ago sigue `MONTO PENDIENTE`.
+- Fechas SOAT/tecno reales aplicadas a los 4 carros.
 
 **Pendiente de Cale (revisar en la app):**
-- Cartera histórica inflada: `charges:generate` creó ~200 semanas PENDING de 2025
-  sin registro de pago → `/desfases` muestra ~$60M. Depurar con ajustes / marcar
-  semanas saldadas. (Si querés "cerrar" 2025 en bloque, se puede un `WAIVED` masivo
-  por rango — pedirlo.)
-- BYK-745: al subir la cuota $255k→$270k, varias semanas viejas quedaron PARTIAL
-  por $15k. Confirmar si históricamente sí era $255k.
-- Montos `MONTO PENDIENTE` del chat Ivan Torres (19-jun, 24-ago) → completar contra
-  los PDF "Cuenta Renault symbol …". Verificar que el gasto del 26-ago sea del Symbol.
+- Montos `MONTO PENDIENTE` del chat Ivan Torres (BCP-242 19-jun, BOV-856 24-ago)
+  → completar contra los PDF "Cuenta Renault symbol …".
+- Confirmar los montos provisionales de los pagos de WhatsApp (las semanas PARTIAL).
 - Nombres reales de los 4 conductores (siguen como "Conductor ALIAS").
-- Fechas SOAT/tecno reales (las provisionales del seed disparan alertas de vencido).
+- Fecha exacta en que BYK-745 subió a $270k (hoy la asignación vigente ya está a
+  $270k; si querés partir la historia con esa fecha, decímela).
 
 ### Paso 0 — Datos (HECHO, 30-ago)
 - **Cuotas reales confirmadas por Cale** (`npm run cuotas:reales`): `weeklyRate` =
@@ -50,9 +60,9 @@ Verificado end-to-end en el navegador como OWNER: registrar pago → cuota salda
 
 ### Pasos 1–7 (HECHOS)
 1. **Motor de cargos** — `src/lib/services/charges.ts` (`generateWeeklyCharges`
-   con `createMany`, `addChargeAdjustment`, `recalcWeeklyCharge`). Corrido:
-   309 WeeklyCharge (era 113). API `POST /api/charges/generate` y
-   `POST /api/charges/[id]/adjustments`.
+   — solo semana en curso por defecto —, `addChargeAdjustment`, `recalcWeeklyCharge`).
+   API `POST /api/charges/generate` y `POST /api/charges/[id]/adjustments`.
+   117 WeeklyCharge (113 de imports + 4 de la semana en curso).
 2. **Registrar pago** — `src/lib/services/payments.ts` (`createPayment` con
    comprobante → `Document PAYMENT_RECEIPT`), `/pagos/nuevo` + `PagoForm`
    (prellenado con lo que falta de la semana). `src/lib/upload.ts` compartido.

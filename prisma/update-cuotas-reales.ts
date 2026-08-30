@@ -77,29 +77,9 @@ async function main() {
         data: { weeklyRate: c.weeklyRate, adminFee: c.adminFee, notes: c.note },
       })
     }
-
-    if (!rateChanged) continue
-
-    // Recalcular las WeeklyCharge de esta asignación con la nueva base.
-    const charges = await db.weeklyCharge.findMany({
-      where: { assignmentId: assignment.id },
-      include: { payments: { select: { amount: true, deletedAt: true } } },
-      orderBy: { weekStart: 'asc' },
-    })
-    let n = 0
-    for (const wc of charges) {
-      const amountDue = c.weeklyRate + wc.adjustmentsTotal
-      const paid = wc.payments.filter((p) => !p.deletedAt).reduce((s, p) => s + p.amount, 0)
-      const status = paid <= 0 ? 'PENDING' : paid >= amountDue ? 'PAID' : 'PARTIAL'
-      if (!DRY) {
-        await db.weeklyCharge.update({
-          where: { id: wc.id },
-          data: { baseAmount: c.weeklyRate, amountDue, amountPaid: paid, status },
-        })
-      }
-      n++
-    }
-    console.log(`     → ${n} cuotas semanales recalculadas a base ${money(c.weeklyRate)}`)
+    // Las WeeklyCharge históricas NO se re-precian: guardan la cuota que regía
+    // cuando se registraron (BYK-745 estaba a $255k y subió a $270k). La cuota
+    // nueva rige para las semanas que se generen de aquí en adelante.
   }
 
   console.log(DRY ? '\n  (dry run) No se escribió nada.' : '\n✅ Cuotas reales aplicadas.')

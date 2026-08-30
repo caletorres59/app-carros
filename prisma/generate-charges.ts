@@ -1,12 +1,11 @@
-// Motor de cargos semanales — genera las WeeklyCharge que falten para cada
-// asignación vigente, semana a semana desde su startDate hasta la semana en curso.
+// Motor de cargos semanales — genera la WeeklyCharge de la semana en curso para
+// cada asignación vigente (para que la cartera "por cobrar esta semana" y las
+// alertas de mora existan). NO backfillea el histórico: la cartera cuenta solo
+// lo que hay registrado (decisión de Cale).
 //
-// Cale pidió "reconstruir todo el histórico": esto va a crear muchas semanas
-// PENDING de 2025 sin registro de pago → la cartera (/desfases) se va a inflar.
-// Es esperado; se depura después con ajustes o marcando semanas WAIVED.
-//
-//   npm run charges:generate -- --dry-run   → informe, no escribe
-//   npm run charges:generate                → escribe
+//   npm run charges:generate                    → genera la semana en curso
+//   npm run charges:generate -- --dry-run
+//   npm run charges:generate -- --weeks-back=4  → además de la actual, 4 atrás
 //   npm run charges:generate -- --vehicle=CVD-343
 //
 // Idempotente: nunca toca una WeeklyCharge que ya existe.
@@ -17,9 +16,10 @@ import { makeClient } from './_client'
 const db = makeClient()
 const DRY = process.argv.includes('--dry-run')
 const plateArg = process.argv.find((a) => a.startsWith('--vehicle='))?.split('=')[1]
+const weeksBack = Number(process.argv.find((a) => a.startsWith('--weeks-back='))?.split('=')[1] ?? 0)
 
 async function main() {
-  console.log(`▶ Generar cuotas semanales ${DRY ? '(DRY RUN)' : ''}\n`)
+  console.log(`▶ Generar cuotas semanales ${DRY ? '(DRY RUN)' : ''} (semana actual${weeksBack ? ` + ${weeksBack} atrás` : ''})\n`)
 
   let vehicleId: string | undefined
   if (plateArg) {
@@ -30,7 +30,7 @@ async function main() {
   }
 
   const before = await db.weeklyCharge.count()
-  const res = await generateWeeklyCharges({ vehicleId, dryRun: DRY }, db)
+  const res = await generateWeeklyCharges({ vehicleId, weeksBack, dryRun: DRY }, db)
   const after = await db.weeklyCharge.count()
 
   console.log(`  Asignaciones vigentes : ${res.assignments}`)

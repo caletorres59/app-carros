@@ -41,12 +41,16 @@ export async function recalcWeeklyCharge(id: string): Promise<void> {
 interface GenerateOpts {
   vehicleId?: string
   upTo?: Date
+  /** Cuántas semanas hacia atrás generar además de la actual. Default 0 = solo la
+   *  semana en curso. NO backfillear todo el histórico: la cartera cuenta solo lo
+   *  que hay registrado (decisión de Cale). */
+  weeksBack?: number
   dryRun?: boolean
 }
 
-/** Crea las WeeklyCharge que falten para cada asignación vigente, semana a semana
- *  desde su `startDate` hasta la semana en curso. No toca las que ya existen.
- *  `client` permite correrlo desde un script con conexión DIRECT_URL. */
+/** Crea las WeeklyCharge que falten para cada asignación vigente — por defecto
+ *  solo la semana en curso (`weeksBack` para incluir semanas recientes). No toca
+ *  las que ya existen. `client` permite correrlo desde un script con DIRECT_URL. */
 export async function generateWeeklyCharges(
   opts: GenerateOpts = {},
   client: PrismaClient = db,
@@ -57,11 +61,12 @@ export async function generateWeeklyCharges(
   })
 
   const lastMonday = isoWeekStart(opts.upTo ?? new Date()).getTime()
+  const windowStart = lastMonday - Math.max(0, opts.weeksBack ?? 0) * WEEK_MS
   let created = 0
   let existing = 0
 
   for (const a of assignments) {
-    const firstMonday = isoWeekStart(a.startDate).getTime()
+    const firstMonday = Math.max(isoWeekStart(a.startDate).getTime(), windowStart)
     const weekStarts: Date[] = []
     for (let t = firstMonday, i = 0; t <= lastMonday && i < MAX_WEEKS; t += WEEK_MS, i++) {
       weekStarts.push(new Date(t))
