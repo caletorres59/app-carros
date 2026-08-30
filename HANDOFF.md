@@ -2,8 +2,23 @@
 
 **Última sesión: 30 ago 2026** · rama `feat/v4-fundacion` · Claude Code
 
-Estado: **P0 · P1 · P2 · P3 · P4 · P5 hechos** (+ imports de WhatsApp y Desfases).
+Estado: **P0 · P1 · P2 · P3 · P4 · P5 hechos** · **P6 casi** (+ imports WhatsApp y Desfases).
 Commits en la rama, **sin push todavía**. `build` · `lint` · `tsc` verdes.
+
+## 📊 P6 — Días trabajados + Reportes (casi hecho, 30-ago)
+
+- **Paso 1 (commit `175d991`)**: `/worked-days` — matriz mensual (carros × días,
+  4 estados + nota), badge en el menú con los carros sin marcar hoy, y panel
+  "aplicar descuento" que crea un `ChargeAdjustment` = −(cuota ÷ 6 × días no
+  trabajados) sobre la `WeeklyCharge` de esa semana. Probado en el navegador: OK
+  (BYK-745 bajó de $270k a $225k al descontar 1 día). Servicio
+  `src/lib/services/worked-days.ts`, `workedDays:write` en policy.
+- **Pasos 2–8 (commit `dc1ab90`)**: `/reports` rediseñado como hub. 6 reportes
+  nuevos: `/reports/{cartera,mantenimiento,novedades,legal,operacion,conductores}`
+  (+ `/global` que ya existía). Servicios: `reports.ts` (funciones nuevas) y
+  `reports-cartera.ts`. Charts: `src/components/reports/MiniCharts.tsx`.
+- **FALTA para cerrar P6**: smoke-test visual de las 6 páginas de reportes nuevas,
+  y marcar P6 ✅ en `SPEC.md`. (Datos de prueba de la matriz ya borrados.)
 
 ## 🗂️ P5 — Documentos + facturas + contratos (HECHO, 30-ago)
 
