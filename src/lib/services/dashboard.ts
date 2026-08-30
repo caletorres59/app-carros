@@ -1,51 +1,154 @@
 import { db } from '@/lib/db'
 import { getDesfases } from '@/lib/services/desfases'
+import { getCarteraSemanal } from '@/lib/services/payments'
 import { countOpenNovedades } from '@/lib/services/novedades'
+import { daysUntil } from '@/domain/date'
+
+export interface DashboardAlert {
+  tipo: 'soat' | 'factura' | 'contrato' | 'mora'
+  texto: string
+  href: string
+}
 
 /** Métricas del dashboard para OWNER/ADMIN. */
-export async function getDashboard() {
+export async function getDashboard(userId?: string) {
   const now = new Date()
-  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
-  const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
+  const y = now.getUTCFullYear()
+  const mo = now.getUTCMonth()
+  const monthStart = new Date(Date.UTC(y, mo, 1))
+  const monthEnd = new Date(Date.UTC(y, mo + 1, 1))
+  const prevStart = new Date(Date.UTC(y, mo - 1, 1))
 
-  const [vehicles, txThisMonth, workedThisMonth, desfases, openNovedades] = await Promise.all([
+  const [
+    vehicles,
+    txThisMonth,
+    txPrevMonth,
+    workedThisMonth,
+    desfases,
+    cartera,
+    openNovedades,
+    vehicleDocs,
+    gastosSinFactura,
+    contratosSinDoc,
+  ] = await Promise.all([
     db.vehicle.findMany({
       where: { deletedAt: null },
       orderBy: { alias: 'asc' },
-      include: {
-        assignments: { where: { isCurrent: true }, take: 1, include: { driver: true } },
-      },
+      include: { assignments: { where: { isCurrent: true }, take: 1, include: { driver: true } } },
     }),
     db.transaction.findMany({
       where: { deletedAt: null, date: { gte: monthStart, lt: monthEnd } },
+      select: { direction: true, amount: true, vehicleId: true, kind: true },
+    }),
+    db.transaction.findMany({
+      where: { deletedAt: null, date: { gte: prevStart, lt: monthStart } },
       select: { direction: true, amount: true },
     }),
-    db.workedDay.count({
-      where: { date: { gte: monthStart, lt: monthEnd }, status: 'WORKED' },
-    }),
+    db.workedDay.count({ where: { date: { gte: monthStart, lt: monthEnd }, status: 'WORKED' } }),
     getDesfases(),
+    getCarteraSemanal(),
     countOpenNovedades(),
+    db.vehicleDocument.findMany({
+      where: { expiryDate: { not: null } },
+      include: { vehicle: { select: { plate: true } } },
+    }),
+    db.transaction.count({
+      where: { deletedAt: null, kind: { in: ['EXPENSE', 'MAINTENANCE'] }, documentLinks: { none: {} } },
+    }),
+    db.driverContract.count({ where: { status: 'ACTIVE', documentId: null } }),
   ])
+
+  const misUltimos = userId
+    ? await db.transaction.findMany({
+        where: { deletedAt: null, createdById: userId },
+        orderBy: { createdAt: 'desc' },
+        take: 5,
+        include: { vehicle: { select: { plate: true } } },
+      })
+    : []
 
   const activeVehicles = vehicles
     .filter((v) => v.status === 'ACTIVE')
     .map((v) => ({ ...v, currentAssignment: v.assignments[0] ?? null }))
 
-  const incomeMonth = txThisMonth
-    .filter((t) => t.direction === 'IN')
-    .reduce((s, t) => s + t.amount, 0)
-  const expenseMonth = txThisMonth
-    .filter((t) => t.direction === 'OUT')
-    .reduce((s, t) => s + t.amount, 0)
+  const sumIn = (rows: { direction: string; amount: number }[]) =>
+    rows.filter((t) => t.direction === 'IN').reduce((s, t) => s + t.amount, 0)
+  const sumOut = (rows: { direction: string; amount: number }[]) =>
+    rows.filter((t) => t.direction === 'OUT').reduce((s, t) => s + t.amount, 0)
+
+  const incomeMonth = sumIn(txThisMonth)
+  const incomePrevMonth = sumIn(txPrevMonth)
+
+  const plateById = new Map(vehicles.map((v) => [v.id, { plate: v.plate, alias: v.alias }]))
+  const ingresosPorCarro = [...plateById.entries()]
+    .map(([id, v]) => ({
+      ...v,
+      monto: txThisMonth
+        .filter((t) => t.vehicleId === id && t.kind === 'PAYMENT')
+        .reduce((s, t) => s + t.amount, 0),
+    }))
+    .filter((r) => r.monto > 0)
+    .sort((a, b) => b.monto - a.monto)
+
+  // ── Alertas ──
+  const alertas: DashboardAlert[] = []
+  for (const d of vehicleDocs) {
+    if (!d.expiryDate) continue
+    const dias = daysUntil(d.expiryDate)
+    if (dias <= 30) {
+      const label = d.docKind === 'SOAT' ? 'SOAT' : d.docKind === 'TECNO' ? 'Tecnomecánica' : d.docKind
+      alertas.push({
+        tipo: 'soat',
+        texto:
+          dias < 0
+            ? `${label} de ${d.vehicle.plate} vencido hace ${-dias} días`
+            : `${label} de ${d.vehicle.plate} vence en ${dias} días`,
+        href: `/vehicles/${d.vehicle.plate}`,
+      })
+    }
+  }
+  if (cartera.enMora > 0) {
+    alertas.push({
+      tipo: 'mora',
+      texto: `${cartera.enMora} carro${cartera.enMora === 1 ? '' : 's'} sin pagar esta semana`,
+      href: '/pagos',
+    })
+  }
+  if (gastosSinFactura > 0) {
+    alertas.push({
+      tipo: 'factura',
+      texto: `${gastosSinFactura} gasto${gastosSinFactura === 1 ? '' : 's'} sin factura`,
+      href: '/transactions',
+    })
+  }
+  if (contratosSinDoc > 0) {
+    alertas.push({
+      tipo: 'contrato',
+      texto: `${contratosSinDoc} contrato${contratosSinDoc === 1 ? '' : 's'} activo sin documento`,
+      href: '/drivers',
+    })
+  }
 
   return {
     activeVehicles,
     txCount: txThisMonth.length,
     incomeMonth,
-    expenseMonth,
+    incomePrevMonth,
+    expenseMonth: sumOut(txThisMonth),
     workedThisMonth,
     totalSaldo: desfases.totalSaldo,
     vehiculosConDeuda: desfases.vehiculosConDeuda,
+    porCobrarSemana: cartera.porCobrar,
+    carrosEnMora: cartera.enMora,
+    ingresosPorCarro,
+    alertas,
     openNovedades,
+    misUltimos: misUltimos.map((t) => ({
+      id: t.id,
+      plate: t.vehicle.plate,
+      kind: t.kind,
+      amount: t.amount,
+      date: t.date,
+    })),
   }
 }
