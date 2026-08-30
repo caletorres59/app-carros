@@ -6,7 +6,7 @@ import { signOut } from 'next-auth/react'
 import { cn } from '@/lib/utils'
 import {
   Car, LayoutDashboard, ArrowLeftRight,
-  CalendarDays, LogOut, Menu, X, BarChart2, Wallet,
+  CalendarDays, LogOut, Menu, X, BarChart2, Wallet, Bell, Users,
 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -16,6 +16,8 @@ const NAV_ITEMS = [
   { href: '/vehicles',     label: 'Vehículos',       icon: Car },
   { href: '/transactions', label: 'Transacciones',   icon: ArrowLeftRight },
   { href: '/desfases',     label: 'Desfases',        icon: Wallet },
+  { href: '/novedades',    label: 'Novedades',       icon: Bell },
+  { href: '/drivers',      label: 'Conductores',     icon: Users },
   { href: '/reports',      label: 'Reportes',        icon: BarChart2 },
   { href: '/worked-days',  label: 'Días trabajados', icon: CalendarDays },
 ]
@@ -23,32 +25,47 @@ const NAV_ITEMS = [
 interface Props {
   userName: string
   userRole: string
+  openNovedades?: number
 }
 
 interface NavLinksProps {
   pathname: string
+  openNovedades: number
   onNavigate: () => void
 }
 
-function NavLinks({ pathname, onNavigate }: NavLinksProps) {
+function NavLinks({ pathname, openNovedades, onNavigate }: NavLinksProps) {
   return (
     <nav className="flex-1 space-y-1 px-2">
-      {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
-        <Link
-          key={href}
-          href={href}
-          onClick={onNavigate}
-          className={cn(
-            'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
-            pathname === href || (href !== '/' && pathname.startsWith(href))
-              ? 'bg-primary text-primary-foreground'
-              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-          )}
-        >
-          <Icon className="h-4 w-4 shrink-0" />
-          {label}
-        </Link>
-      ))}
+      {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+        const active = pathname === href || (href !== '/' && pathname.startsWith(href))
+        return (
+          <Link
+            key={href}
+            href={href}
+            onClick={onNavigate}
+            className={cn(
+              'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
+              active
+                ? 'bg-primary text-primary-foreground'
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+            )}
+          >
+            <Icon className="h-4 w-4 shrink-0" />
+            <span className="flex-1">{label}</span>
+            {href === '/novedades' && openNovedades > 0 && (
+              <span
+                className={cn(
+                  'text-xs font-semibold rounded-full px-1.5 min-w-[1.25rem] text-center',
+                  active ? 'bg-primary-foreground text-primary' : 'bg-red-100 text-red-700'
+                )}
+              >
+                {openNovedades}
+              </span>
+            )}
+          </Link>
+        )
+      })}
     </nav>
   )
 }
@@ -73,7 +90,7 @@ function UserFooter({ userName, userRole }: Props) {
   )
 }
 
-export function Sidebar({ userName, userRole }: Props) {
+export function Sidebar({ userName, userRole, openNovedades = 0 }: Props) {
   const pathname = usePathname()
   const [mobileOpen, setMobileOpen] = useState(false)
 
@@ -88,7 +105,7 @@ export function Sidebar({ userName, userRole }: Props) {
           <span className="font-semibold text-sm">FlotaManager</span>
         </div>
         <div className="flex-1 py-3 overflow-y-auto">
-          <NavLinks pathname={pathname} onNavigate={() => setMobileOpen(false)} />
+          <NavLinks pathname={pathname} openNovedades={openNovedades} onNavigate={() => setMobileOpen(false)} />
         </div>
         <UserFooter userName={userName} userRole={userRole} />
       </aside>
@@ -126,7 +143,7 @@ export function Sidebar({ userName, userRole }: Props) {
               </Button>
             </div>
             <div className="flex-1 py-3">
-              <NavLinks pathname={pathname} onNavigate={() => setMobileOpen(false)} />
+              <NavLinks pathname={pathname} openNovedades={openNovedades} onNavigate={() => setMobileOpen(false)} />
             </div>
             <UserFooter userName={userName} userRole={userRole} />
           </aside>

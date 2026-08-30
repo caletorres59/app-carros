@@ -1,60 +1,80 @@
-import { auth, signOut } from '@/lib/auth'
+import { requireSession } from '@/lib/auth/policy'
 import { db } from '@/lib/db'
-import { Car, LogOut, Bell } from 'lucide-react'
+import { listMine } from '@/lib/services/novedades'
+import { NOVEDAD_CATEGORY_LABEL, NOVEDAD_STATUS_LABEL } from '@/domain/labels'
+import { formatDate } from '@/lib/utils'
+import { Plus, ImageIcon } from 'lucide-react'
+import Link from 'next/link'
 
-// Placeholder del portal del conductor. El módulo de Novedades completo llega en P3.
+const STATUS_STYLE: Record<string, string> = {
+  ABIERTA: 'bg-amber-100 text-amber-800',
+  EN_REVISION: 'bg-blue-100 text-blue-800',
+  RESUELTA: 'bg-emerald-100 text-emerald-800',
+}
+
 export default async function PortalPage() {
-  const session = await auth()
-  const firstName = session?.user?.name?.split(' ').slice(-1)[0] ?? ''
+  const session = await requireSession()
+  const firstName = session.user.name?.split(' ')[0] ?? ''
 
-  const driverId = session?.user?.driverId
-  const vehicle = driverId
+  const vehicle = session.user.driverId
     ? await db.vehicle.findFirst({
-        where: { assignments: { some: { driverId, isCurrent: true } } },
+        where: { assignments: { some: { driverId: session.user.driverId, isCurrent: true } } },
         select: { plate: true, alias: true },
       })
     : null
 
+  const novedades = await listMine(session.user.id)
+
   return (
-    <div className="min-h-screen bg-muted/30 flex flex-col">
-      <header className="flex items-center justify-between px-4 py-3 border-b bg-background">
-        <div className="flex items-center gap-2">
-          <div className="bg-primary rounded-lg p-1.5">
-            <Car className="h-4 w-4 text-primary-foreground" />
-          </div>
-          <span className="font-semibold text-sm">FlotaManager</span>
-        </div>
-        <form
-          action={async () => {
-            'use server'
-            await signOut({ redirectTo: '/login' })
-          }}
-        >
-          <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-            <LogOut className="h-4 w-4" /> Salir
-          </button>
-        </form>
-      </header>
-
-      <main className="flex-1 p-6 max-w-md mx-auto w-full">
-        <div className="mt-6">
-          <h1 className="text-xl font-semibold">Hola {firstName}</h1>
-          {vehicle && (
-            <p className="text-sm text-muted-foreground mt-1">
-              Tu vehículo: <span className="font-mono font-semibold">{vehicle.plate}</span> · {vehicle.alias}
-            </p>
-          )}
-        </div>
-
-        <div className="mt-8 bg-background rounded-xl p-6 shadow-sm text-center">
-          <Bell className="h-10 w-10 mx-auto mb-3 text-primary/40" />
-          <p className="font-medium">Reportar novedades</p>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-xl font-semibold">Hola {firstName}</h1>
+        {vehicle && (
           <p className="text-sm text-muted-foreground mt-1">
-            Aquí vas a poder reportar novedades de tu carro con foto y descripción.
+            Tu vehículo: <span className="font-mono font-semibold">{vehicle.plate}</span> · {vehicle.alias}
           </p>
-          <p className="text-xs text-muted-foreground mt-4">Disponible próximamente.</p>
-        </div>
-      </main>
+        )}
+      </div>
+
+      <Link
+        href="/portal/nueva"
+        className="flex items-center justify-center gap-2 bg-primary text-primary-foreground rounded-xl py-3 text-sm font-medium"
+      >
+        <Plus className="h-4 w-4" /> Reportar novedad
+      </Link>
+
+      <div>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-3">
+          Mis novedades
+        </h2>
+        {novedades.length === 0 ? (
+          <p className="text-sm text-muted-foreground text-center py-8">
+            Todavía no reportaste ninguna novedad.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {novedades.map((n) => (
+              <Link key={n.id} href={`/portal/${n.id}`} className="block bg-background rounded-xl p-3.5 shadow-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium">{NOVEDAD_CATEGORY_LABEL[n.category]}</span>
+                  <span className={`text-xs font-medium rounded-full px-2 py-0.5 ${STATUS_STYLE[n.status]}`}>
+                    {NOVEDAD_STATUS_LABEL[n.status]}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{n.description}</p>
+                <p className="text-xs text-muted-foreground mt-1 flex items-center gap-2">
+                  {n.vehicle.plate} · {formatDate(n.occurredAt)}
+                  {n._count.photos > 0 && (
+                    <span className="inline-flex items-center gap-0.5">
+                      <ImageIcon className="h-3 w-3" /> {n._count.photos}
+                    </span>
+                  )}
+                </p>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

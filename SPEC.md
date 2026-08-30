@@ -794,7 +794,7 @@ Cada fase: objetivo, alcance, fuera de alcance, entregable, criterios de aceptac
 - Los ~38 documentos subidos a R2 y visibles como `Document`
 - `npm run build` verde; dashboard, vehículos, transacciones y reportes siguen funcionando
 
-### P2 — Arquitectura en capas + RBAC + deuda · 3–4 días
+### P2 — Arquitectura en capas + RBAC + deuda · 3–4 días — ✅ HECHO
 
 **Objetivo:** estructura correcta antes de sumar features.
 **Alcance:**
@@ -810,7 +810,7 @@ Cada fase: objetivo, alcance, fuera de alcance, entregable, criterios de aceptac
 **Entregable:** mismo comportamiento, arquitectura limpia.
 **Criterios de aceptación:** ninguna query Prisma ni cálculo de negocio en `app/**`; `assertCan` cubre todos los endpoints; sin `any`; sin `console.log`; lint y build verdes.
 
-### P3 — Auth 3 roles + Portal Conductor (Novedades) · 4–6 días
+### P3 — Auth 3 roles + Portal Conductor (Novedades) · 4–6 días — ✅ HECHO (sin email)
 
 **Objetivo:** los conductores entran y reportan novedades; owner/admin las gestionan.
 **Alcance:**

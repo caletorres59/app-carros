@@ -1,5 +1,6 @@
 import { db } from '@/lib/db'
 import { getDesfases } from '@/lib/services/desfases'
+import { countOpenNovedades } from '@/lib/services/novedades'
 
 /** Métricas del dashboard para OWNER/ADMIN. */
 export async function getDashboard() {
@@ -7,7 +8,7 @@ export async function getDashboard() {
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
   const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
 
-  const [vehicles, txThisMonth, workedThisMonth, desfases] = await Promise.all([
+  const [vehicles, txThisMonth, workedThisMonth, desfases, openNovedades] = await Promise.all([
     db.vehicle.findMany({
       where: { deletedAt: null },
       orderBy: { alias: 'asc' },
@@ -23,6 +24,7 @@ export async function getDashboard() {
       where: { date: { gte: monthStart, lt: monthEnd }, status: 'WORKED' },
     }),
     getDesfases(),
+    countOpenNovedades(),
   ])
 
   const activeVehicles = vehicles
@@ -44,5 +46,6 @@ export async function getDashboard() {
     workedThisMonth,
     totalSaldo: desfases.totalSaldo,
     vehiculosConDeuda: desfases.vehiculosConDeuda,
+    openNovedades,
   }
 }

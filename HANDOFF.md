@@ -1,6 +1,9 @@
 # HANDOFF — FlotaManager
 
-**Última sesión: 29 ago 2026** · rama `feat/v4-fundacion` · Claude Code (autónomo mientras Cale estaba fuera)
+**Última sesión: 29 ago 2026** · rama `feat/v4-fundacion` · Claude Code
+
+Estado: **P0 · P1 · P2 · P3 hechos** (+ imports de WhatsApp y vista Desfases).
+Commits en la rama, **sin push todavía**. `build` · `lint` · `tsc` verdes.
 
 ---
 
@@ -125,24 +128,44 @@ PENDING/PARTIAL, + nº de semanas con deuda, movimientos "por confirmar"
 ## ⏭️ Lo que sigue (NO hecho — necesita revisión de Cale o insumos)
 
 ### Inmediato cuando vuelva Cale
-- Revisar la app corriendo (`npm run dev`, login OWNER)
-- Confirmar los 5 puntos provisionales de arriba → ajustar `prisma/seed.ts` y re-`npm run seed`
-- Dejar los exports de WhatsApp en `HdvCarros/whatsapp/<chat>/` → correr `npm run import:whatsapp -- --dry-run` y revisar el mapeo antes de importar
-- Decidir si hacer `git push` de la rama y abrir PR
+- Revisar la app corriendo (`npm run dev`): login OWNER (todo) · login DRIVER
+  `profe@flota.local` / `flota2026` (obliga a cambiar clave → portal de novedades)
+- Confirmar los puntos provisionales de arriba (cuotas, montos de WhatsApp, nombres
+  de conductores, SOAT/tecno) → ajustar `prisma/seed.ts` y re-`npm run seed`
+- Decidir `git push` de la rama + PR (4 commits sin subir)
+- P4 (motor de pagos) o deploy a Vercel
 
-### P2 — Arquitectura en capas + RBAC (no empezado)
-- `src/lib/auth/policy.ts` con `assertCan(user, accion, recurso)` — hoy los chequeos de rol están inline en las API routes (`if role === 'DRIVER'`)
-- Zod en todos los endpoints (`src/lib/validators/`)
-- `AuditLog` en todas las mutaciones (`src/lib/audit.ts`)
-- `middleware.ts` → renombrar a `proxy.ts` (Next 16 lo pide; hoy sale un warning)
-- Mover la lógica de dashboard/reports que aún vive en páginas… (ya está casi todo en `lib/services`)
+### P2 — Arquitectura en capas + RBAC — ✅ HECHO
+- `src/lib/auth/policy.ts` (`can` / `assertCan` / `requireSession` / `requireCan`) con
+  matriz por rol. Las API routes ya no chequean rol inline.
+- `src/lib/validators/` (Zod) para transacciones, vehículos, conductores, novedades.
+- `src/lib/audit.ts` (`writeAudit`) — escribe `AuditLog` en transaction.create,
+  vehicle.update, novedades y cambio de clave.
+- `src/lib/api.ts` (`readJson` / `apiError`); `toErrorResponse` mapea ZodError → 400.
+- `middleware.ts` → `proxy.ts`; tooltips de Recharts tipados (sin `any`);
+  `env.ts` se importa en `db.ts`; `<ErrorMessage>`; cálculo 30d movido al servicio.
 
-### P3+ (ver SPEC.md §7)
-- Portal del conductor real + módulo Novedades
-- Pagos con comprobante + motor de cuotas semanales + dashboard tiempo real (Supabase Realtime)
+### P3 — Auth 3 roles + Portal del conductor (Novedades) — ✅ HECHO, **sin email**
+- **Cambio de clave obligatorio**: `/cambiar-clave` + `api/auth/change-password`;
+  el `proxy` obliga a pasar por ahí si `mustChangePassword`. Al cambiarla se cierra
+  sesión y se vuelve a entrar (el JWT viejo trae el flag).
+- **Cuentas de conductor**: `/drivers` (lista) + `/drivers/[id]` (ficha con "Crear acceso").
+  Los 4 conductores ya tienen cuenta del seed (`profe@flota.local`, etc.).
+- **Portal**: `/portal` (mis novedades) · `/portal/nueva` (form con fotos, `capture`
+  de cámara) · `/portal/[id]`. Layout propio, mobile-first.
+- **Bandeja owner/admin**: `/novedades` (filtros por estado) · `/novedades/[id]`
+  (fotos con URL firmada + panel para cambiar estado / nota de resolución).
+  Badge en el sidebar + alerta en el dashboard con el nº de ABIERTA.
+- **Sin email**: `src/lib/notify.ts` deja el enganche; el aviso es el contador in-app.
+  Recuperación de clave = el owner la resetea a mano (endpoint futuro).
+- Fotos → Supabase Storage bajo `novedades/<userId>/…` (máx 4, 8 MB, solo imágenes).
+
+### P4+ (ver SPEC.md §7)
+- Pagos con comprobante + motor de cuotas semanales + editar cuotas / marcar
+  "confirmado" un movimiento provisional + dashboard tiempo real (Supabase Realtime)
 - Documentos/facturas/contratos UI
 - Días trabajados + todos los reportes
-- Alertas SOAT/tecno + notificaciones WhatsApp
+- Alertas SOAT/tecno + notificaciones (email/WhatsApp)
 
 ---
 
