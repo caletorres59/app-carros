@@ -28,6 +28,10 @@ export type Action =
   | 'novedades:read'
   | 'novedades:report'
   | 'novedades:resolve'
+  | 'payments:read'
+  | 'payments:write'
+  | 'charges:manage'
+  | 'assignments:manage'
 
 const OWNER_ADMIN: Action[] = [
   'transactions:read',
@@ -41,6 +45,10 @@ const OWNER_ADMIN: Action[] = [
   'drivers:manage',
   'novedades:read',
   'novedades:resolve',
+  'payments:read',
+  'payments:write',
+  'charges:manage',
+  'assignments:manage',
 ]
 
 const PERMISSIONS: Record<Role, Set<Action>> = {

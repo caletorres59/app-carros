@@ -2,7 +2,10 @@ import { db } from '@/lib/db'
 import type { TxKind, TxDirection } from '@prisma/client'
 import { parseCalendarDate, isoWeekStart } from '@/domain/date'
 import { writeAudit } from '@/lib/audit'
+import { recalcWeeklyCharge } from '@/lib/services/charges'
 import type { CreateTransactionInput } from '@/lib/validators/transactions'
+
+export { recalcWeeklyCharge }
 
 const DIRECTION: Record<TxKind, TxDirection> = {
   PAYMENT: 'IN',
@@ -122,10 +125,3 @@ export async function createTransaction(input: CreateTransactionInput & { create
   return tx
 }
 
-export async function recalcWeeklyCharge(id: string) {
-  const wc = await db.weeklyCharge.findUnique({ where: { id }, include: { payments: true } })
-  if (!wc) return
-  const paid = wc.payments.filter((p) => p.deletedAt === null).reduce((s, p) => s + p.amount, 0)
-  const status = paid <= 0 ? 'PENDING' : paid >= wc.amountDue ? 'PAID' : 'PARTIAL'
-  await db.weeklyCharge.update({ where: { id }, data: { amountPaid: paid, status } })
-}
