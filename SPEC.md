@@ -755,8 +755,8 @@ Pantalla única + detalle:
 
 Cada fase: objetivo, alcance, fuera de alcance, entregable, criterios de aceptación. Estimaciones en días de desarrollo efectivo.
 
-> **Estado a 30 ago 2026:** P0 · P1 · P2 · P3 · P4 ✅ completados y verificados
-> (rama `feat/v4-fundacion`, sin push). Sigue P5. Detalle: ver `HANDOFF.md`.
+> **Estado a 30 ago 2026:** P0 · P1 · P2 · P3 · P4 · P5 ✅ completados y verificados
+> (rama `feat/v4-fundacion`, sin push). Sigue P6. Detalle: ver `HANDOFF.md`.
 
 ### P0 — Higiene y fundaciones · ½ día — ✅ HECHO
 
@@ -849,7 +849,12 @@ Cada fase: objetivo, alcance, fuera de alcance, entregable, criterios de aceptac
 **Entregable:** owner ve pagos y novedades "en vivo"; admin registra la operación completa.
 **Criterios de aceptación:** registrar un pago actualiza el cargo semanal y aparece en el feed del owner en ≤ 20s; la cartera semanal cuadra contra las transacciones; se envían las notificaciones.
 
-### P5 — Documentos + facturas + contratos · 4–5 días
+### P5 — Documentos + facturas + contratos · 4–5 días — ✅ HECHO (30-ago-2026)
+
+> Notas: contratos = solo el PDF firmado + datos básicos (fecha, tarifa,
+> depósito, notas), sin CRUD de cláusulas (decisión del dueño). Facturas: ligar a
+> N gastos + partir la factura en líneas de gasto. Borrado de documento = soft
+> (`Document.deletedAt`), el archivo en Storage se conserva.
 
 **Objetivo:** gestión documental completa.
 **Alcance:**

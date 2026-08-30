@@ -2,9 +2,27 @@
 
 **Última sesión: 30 ago 2026** · rama `feat/v4-fundacion` · Claude Code
 
-Estado: **P0 · P1 · P2 · P3 · P4 hechos** (+ imports de WhatsApp y vista Desfases).
+Estado: **P0 · P1 · P2 · P3 · P4 · P5 hechos** (+ imports de WhatsApp y Desfases).
 Commits en la rama, **sin push todavía**. `build` · `lint` · `tsc` verdes.
-Plan de P4: `~/.claude/plans/snuggly-purring-turtle.md`.
+
+## 🗂️ P5 — Documentos + facturas + contratos (HECHO, 30-ago)
+
+- **Migración** `Document.deletedAt` (soft-delete; el archivo en Storage se conserva).
+- **`/documentos`**: biblioteca con miniaturas + filtros (tipo/carro/mes/"facturas
+  sueltas"). `/documentos/nuevo` (subir + clasificar + asociar). `/documentos/[id]`
+  (visor imagen/PDF en iframe, transacciones ligadas, editar, archivar).
+- **Facturas**: desde `/documentos/[id]` de una `VENDOR_INVOICE` se pueden ligar
+  gastos sin factura del carro y **partir la factura en líneas** ("agregar línea
+  de gasto" → crea `Transaction EXPENSE/MAINTENANCE` + `DocumentLink`).
+- En la lista de transacciones y la ficha del vehículo cada gasto muestra
+  "factura" (link) o "Sin factura — adjuntar" (a `/documentos/nuevo?linkTx=`).
+- **Contratos**: sección en `/drivers/[id]` + `/drivers/[id]/contrato/nuevo`
+  (`ContractForm`: fechas, tarifa, depósito, notas, PDF firmado). `/contratos`
+  lista con filtro y badge "sin PDF". Alerta del dashboard → `/contratos`.
+- Servicios: `src/lib/services/{documents,contracts}.ts`. RBAC:
+  `documents:read/write`, `contracts:read/manage`. `GET /api/drivers` nuevo.
+
+Plan detallado: `~/.claude/plans/snuggly-purring-turtle.md`.
 
 ---
 
