@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   ArrowLeft, Plus, Pencil, ExternalLink, ArrowDownCircle, ArrowUpCircle,
-  Wrench, Scale, AlertTriangle, CheckCircle2,
+  Wrench, Scale, AlertTriangle, CheckCircle2, FileText,
 } from 'lucide-react'
 import Link from 'next/link'
 import type { TxKind } from '@prisma/client'
@@ -149,6 +149,24 @@ export default async function VehicleDetailPage({ params }: Props) {
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium truncate">{t.category || TX_KIND_LABEL[t.kind]}</p>
                     {t.notes && <p className="text-xs text-muted-foreground truncate">{t.notes}</p>}
+                    {t.direction === 'OUT' &&
+                      (t.documentLinks.length > 0 ? (
+                        <Link
+                          href={`/documentos/${t.documentLinks[0].document.id}`}
+                          className="text-xs text-blue-600 mt-0.5 inline-flex items-center gap-1 hover:underline"
+                        >
+                          <FileText className="h-3 w-3" /> factura
+                        </Link>
+                      ) : (
+                        t.source === 'manual' && (
+                          <Link
+                            href={`/documentos/nuevo?vehicleId=${vehicle.id}&linkTx=${t.id}`}
+                            className="text-xs text-amber-600 mt-0.5 hover:underline"
+                          >
+                            Sin factura — adjuntar
+                          </Link>
+                        )
+                      ))}
                   </div>
                   <div className="text-right shrink-0">
                     <p className={cn('font-semibold text-sm', style.color)}>

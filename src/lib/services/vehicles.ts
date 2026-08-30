@@ -36,6 +36,7 @@ export async function getVehicleByPlate(plate: string) {
         where: { deletedAt: null },
         orderBy: { date: 'desc' },
         take: 20,
+        include: { documentLinks: { select: { document: { select: { id: true } } } } },
       },
     },
   })
