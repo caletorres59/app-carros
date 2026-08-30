@@ -1,5 +1,7 @@
 import { db } from '@/lib/db'
 import { calendarDate } from '@/domain/date'
+import { writeAudit } from '@/lib/audit'
+import type { UpdateVehicleInput } from '@/lib/validators/vehicles'
 
 /** Vehículos con su conductor y cuota vigentes. */
 export async function listVehicles() {
@@ -38,9 +40,23 @@ export async function getVehicleByPlate(plate: string) {
     },
   })
   if (!vehicle) return null
+
+  const since = new Date()
+  since.setUTCDate(since.getUTCDate() - 30)
+  const last30 = await db.transaction.groupBy({
+    by: ['direction'],
+    where: { vehicleId: vehicle.id, deletedAt: null, date: { gte: since } },
+    _sum: { amount: true },
+  })
+  const resumen30d = {
+    income: last30.find((r) => r.direction === 'IN')?._sum.amount ?? 0,
+    expense: last30.find((r) => r.direction === 'OUT')?._sum.amount ?? 0,
+  }
+
   return {
     ...vehicle,
     currentAssignment: vehicle.assignments[0] ?? null,
+    resumen30d,
     soatExpiry:
       vehicle.vehicleDocuments.find((d) => d.docKind === 'SOAT')?.expiryDate ?? null,
     tecnoExpiry:
@@ -48,24 +64,15 @@ export async function getVehicleByPlate(plate: string) {
   }
 }
 
-interface UpdateVehicleInput {
-  status?: string
-  currentKm?: number | null
-  soatExpiry?: string | null
-  tecnoExpiry?: string | null
-  notes?: string | null
-}
-
-/** Actualiza el vehículo y hace upsert de sus documentos SOAT/tecno. */
-export async function updateVehicle(id: string, input: UpdateVehicleInput) {
+/** Actualiza el vehículo y hace upsert de sus documentos SOAT/tecno.
+ *  El input ya viene validado por `updateVehicleSchema`. */
+export async function updateVehicle(id: string, input: UpdateVehicleInput, actorId?: string) {
   const vehicle = await db.vehicle.update({
     where: { id },
     data: {
-      ...(input.status !== undefined && { status: input.status as never }),
-      ...(input.currentKm !== undefined && {
-        currentKm: input.currentKm ? Number(input.currentKm) : null,
-      }),
-      ...(input.notes !== undefined && { notes: input.notes || null }),
+      ...(input.status !== undefined && { status: input.status }),
+      ...(input.currentKm !== undefined && { currentKm: input.currentKm ?? null }),
+      ...(input.notes !== undefined && { notes: input.notes ?? null }),
     },
   })
 
@@ -84,6 +91,14 @@ export async function updateVehicle(id: string, input: UpdateVehicleInput) {
       await db.vehicleDocument.create({ data: { vehicleId: id, docKind: kind, expiryDate } })
     }
   }
+
+  await writeAudit({
+    actorId,
+    action: 'vehicle.update',
+    entity: 'Vehicle',
+    entityId: id,
+    after: input,
+  })
 
   return vehicle
 }

@@ -5,6 +5,7 @@ import {
   ResponsiveContainer, Legend, Cell,
 } from 'recharts'
 import { formatCurrency } from '@/lib/utils'
+import type { ChartTooltipProps } from './chart-tooltip'
 
 interface MonthBar {
   month: string   // "Ene", "Feb", ...
@@ -22,13 +23,12 @@ interface VehicleRow {
 
 const COP = (v: number) => formatCurrency(v)
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function TooltipContent({ active, payload, label }: any) {
+function TooltipContent({ active, payload, label }: ChartTooltipProps) {
   if (!active || !payload?.length) return null
   return (
     <div className="bg-background border rounded-xl shadow-lg p-3 text-xs space-y-1 min-w-[160px]">
       <p className="font-semibold text-sm mb-2">{label}</p>
-      {payload.map((p: { name: string; value: number; color: string }) => (
+      {payload.map((p) => (
         <div key={p.name} className="flex justify-between gap-4">
           <span style={{ color: p.color }}>{p.name}</span>
           <span className="font-medium">{COP(p.value)}</span>

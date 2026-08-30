@@ -1,7 +1,8 @@
 import { db } from '@/lib/db'
 import type { TxKind, TxDirection } from '@prisma/client'
-import { parseCalendarDate, isoWeekStart, toCalendarISO } from '@/domain/date'
-import { AppError } from '@/domain/errors'
+import { parseCalendarDate, isoWeekStart } from '@/domain/date'
+import { writeAudit } from '@/lib/audit'
+import type { CreateTransactionInput } from '@/lib/validators/transactions'
 
 const DIRECTION: Record<TxKind, TxDirection> = {
   PAYMENT: 'IN',
@@ -39,27 +40,14 @@ export async function listTransactions(params: ListParams = {}) {
   })
 }
 
-interface CreateInput {
-  vehicleId: string
-  date: string // YYYY-MM-DD
-  kind: TxKind
-  amount: number
-  pendingAmount?: number
-  category?: string | null
-  odometerKm?: number | null
-  notes?: string | null
-  createdById: string
-}
-
-/** Crea una transacción resolviendo conductor, asignación, cuota semanal y dirección. */
-export async function createTransaction(input: CreateInput) {
-  if (!input.vehicleId || !input.date || !input.kind || !input.amount) {
-    throw AppError.validation('Faltan campos requeridos')
-  }
-  if (input.amount <= 0) throw AppError.validation('El monto debe ser mayor a cero')
-
+/** Crea una transacción resolviendo conductor, asignación, cuota semanal y dirección.
+ *  El input ya viene validado por `createTransactionSchema`. */
+export async function createTransaction(input: CreateTransactionInput & { createdById: string }) {
   const date = parseCalendarDate(input.date)
   const direction = DIRECTION[input.kind]
+  const category = input.category ?? null
+  const notes = input.notes ?? null
+  const odometerKm = input.km ?? null
 
   const assignment =
     input.kind === 'PAYMENT'
@@ -84,7 +72,6 @@ export async function createTransaction(input: CreateInput) {
       },
     })
     weeklyChargeId = wc.id
-    void toCalendarISO
   }
 
   const tx = await db.transaction.create({
@@ -96,11 +83,11 @@ export async function createTransaction(input: CreateInput) {
       date,
       kind: input.kind,
       direction,
-      amount: Number(input.amount),
-      pendingAmount: Number(input.pendingAmount) || 0,
-      category: input.category || null,
-      odometerKm: input.odometerKm ? Number(input.odometerKm) : null,
-      notes: input.notes || null,
+      amount: input.amount,
+      pendingAmount: input.pendingAmount ?? 0,
+      category,
+      odometerKm,
+      notes,
       source: 'manual',
       createdById: input.createdById,
     },
@@ -113,16 +100,24 @@ export async function createTransaction(input: CreateInput) {
         vehicleId: input.vehicleId,
         transactionId: tx.id,
         date,
-        odometerKm: input.odometerKm ? Number(input.odometerKm) : null,
-        category: input.category || 'Otro',
-        description: input.notes || input.category || 'Mantenimiento',
-        cost: Number(input.amount),
+        odometerKm,
+        category: category ?? 'Otro',
+        description: notes ?? category ?? 'Mantenimiento',
+        cost: input.amount,
         createdById: input.createdById,
       },
     })
   }
 
   if (weeklyChargeId) await recalcWeeklyCharge(weeklyChargeId)
+
+  await writeAudit({
+    actorId: input.createdById,
+    action: 'transaction.create',
+    entity: 'Transaction',
+    entityId: tx.id,
+    after: { vehicleId: tx.vehicleId, kind: tx.kind, amount: tx.amount, date: input.date, category: category },
+  })
 
   return tx
 }

@@ -34,12 +34,7 @@ export default async function VehicleDetailPage({ params }: Props) {
 
   const desfase = await getVehicleDesfase(vehicle.id)
 
-  const since = new Date()
-  since.setUTCDate(since.getUTCDate() - 30)
-  const recent = vehicle.transactions.filter((t) => t.date >= since)
-  const income30 = recent.filter((t) => t.direction === 'IN').reduce((s, t) => s + t.amount, 0)
-  const expense30 = recent.filter((t) => t.direction === 'OUT').reduce((s, t) => s + t.amount, 0)
-
+  const { income: income30, expense: expense30 } = vehicle.resumen30d
   const soatDays = vehicle.soatExpiry ? daysUntil(vehicle.soatExpiry) : null
   const tecnoDays = vehicle.tecnoExpiry ? daysUntil(vehicle.tecnoExpiry) : null
   const assignment = vehicle.currentAssignment

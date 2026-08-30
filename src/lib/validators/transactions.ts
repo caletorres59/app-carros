@@ -1,0 +1,16 @@
+import { z } from 'zod'
+
+const TX_KINDS = ['PAYMENT', 'EXPENSE', 'MAINTENANCE', 'ADJUSTMENT'] as const
+
+export const createTransactionSchema = z.object({
+  vehicleId: z.string().min(1, 'Falta el vehículo'),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida (YYYY-MM-DD)'),
+  kind: z.enum(TX_KINDS),
+  amount: z.coerce.number().int('El monto debe ser un entero').positive('El monto debe ser mayor a cero'),
+  pendingAmount: z.coerce.number().int().min(0).optional().default(0),
+  category: z.string().trim().min(1).max(120).nullish(),
+  km: z.coerce.number().int().positive().nullish(),
+  notes: z.string().trim().max(2000).nullish(),
+})
+
+export type CreateTransactionInput = z.infer<typeof createTransactionSchema>

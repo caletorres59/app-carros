@@ -61,9 +61,25 @@ const STATUS_BY_CODE: Record<AppErrorCode, number> = {
   INTERNAL: 500,
 }
 
+type ZodLike = { name: string; issues: { message: string; path: (string | number)[] }[] }
+
+function isZodError(e: unknown): e is ZodLike {
+  return (
+    typeof e === 'object' &&
+    e !== null &&
+    (e as { name?: string }).name === 'ZodError' &&
+    Array.isArray((e as { issues?: unknown }).issues)
+  )
+}
+
 /** Traduce cualquier error a { status, message } para los route handlers. */
 export function toErrorResponse(e: unknown): { status: number; message: string } {
   if (e instanceof AppError) return { status: e.status, message: e.message }
+  if (isZodError(e)) {
+    const issue = e.issues[0]
+    const field = issue?.path?.join('.')
+    return { status: 400, message: field ? `${field}: ${issue.message}` : issue.message }
+  }
   console.error('[unhandled]', e)
   return { status: 500, message: 'Error interno del servidor' }
 }

@@ -30,6 +30,7 @@ export const env = {
   OWNER_EMAIL: required('OWNER_EMAIL'),
   ADMIN_EMAIL: required('ADMIN_EMAIL'),
 
+  RESEND_API_KEY: optional('RESEND_API_KEY'),
   WHATSAPP_API_URL: optional('WHATSAPP_API_URL'),
   WHATSAPP_API_TOKEN: optional('WHATSAPP_API_TOKEN'),
 }

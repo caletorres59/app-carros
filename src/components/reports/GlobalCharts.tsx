@@ -5,6 +5,7 @@ import {
   ResponsiveContainer, PieChart, Pie, Cell, Legend,
 } from 'recharts'
 import { formatCurrency } from '@/lib/utils'
+import type { ChartTooltipProps } from './chart-tooltip'
 
 // ─── Vehicle Bar Chart ────────────────────────────────────────────────────────
 interface VehicleBar {
@@ -14,13 +15,12 @@ interface VehicleBar {
   balance: number
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function BarTooltip({ active, payload, label }: any) {
+function BarTooltip({ active, payload, label }: ChartTooltipProps) {
   if (!active || !payload?.length) return null
   return (
     <div className="bg-background border rounded-xl shadow-lg p-3 text-xs space-y-1 min-w-[180px]">
       <p className="font-semibold text-sm mb-2">{label}</p>
-      {payload.map((p: { name: string; value: number; color: string }) => (
+      {payload.map((p) => (
         <div key={p.name} className="flex justify-between gap-4">
           <span style={{ color: p.color }}>{p.name}</span>
           <span className="font-medium">{formatCurrency(p.value)}</span>
@@ -56,15 +56,15 @@ const PIE_COLORS = ['#10b981','#3b82f6','#8b5cf6','#f59e0b','#f43f5e']
 
 interface PieSlice { alias: string; value: number }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function PieTooltip({ active, payload }: any) {
+function PieTooltip({ active, payload }: ChartTooltipProps) {
   if (!active || !payload?.length) return null
   const p = payload[0]
+  const pct = p.payload.pct
   return (
     <div className="bg-background border rounded-xl shadow-lg p-3 text-xs">
       <p className="font-semibold">{p.name}</p>
       <p className="text-muted-foreground">{formatCurrency(p.value)}</p>
-      <p className="text-muted-foreground">{p.payload.pct}% del total</p>
+      {typeof pct === 'number' && <p className="text-muted-foreground">{pct}% del total</p>}
     </div>
   )
 }
