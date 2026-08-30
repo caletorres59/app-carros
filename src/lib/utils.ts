@@ -16,12 +16,14 @@ export function formatCurrency(amount: number): string {
 }
 
 // Formatea fecha larga: "2026-04-17" → "17 abr 2026"
+// Las fechas del dominio son de calendario (columnas @db.Date, o mediodía UTC via
+// domain/date). Se formatean en UTC para no correrlas un día en zona -05.
 export function formatDate(date: string | Date): string {
   return new Intl.DateTimeFormat('es-CO', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
-    timeZone: 'America/Bogota',
+    timeZone: 'UTC',
   }).format(new Date(date))
 }
 
@@ -31,7 +33,7 @@ export function formatDateShort(date: string | Date): string {
     day: '2-digit',
     month: '2-digit',
     year: '2-digit',
-    timeZone: 'America/Bogota',
+    timeZone: 'UTC',
   }).format(new Date(date))
 }
 

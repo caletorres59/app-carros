@@ -1,5 +1,7 @@
 import { auth } from '@/lib/auth'
 import { getVehicleByPlate } from '@/lib/services/vehicles'
+import { getVehicleDesfase } from '@/lib/services/desfases'
+import { VehicleDesfaseCard } from '@/components/desfases/VehicleDesfaseCard'
 import { notFound } from 'next/navigation'
 import { formatCurrency, formatDate, cn } from '@/lib/utils'
 import { daysUntil } from '@/domain/date'
@@ -29,6 +31,8 @@ export default async function VehicleDetailPage({ params }: Props) {
   const { plate } = await params
   const vehicle = await getVehicleByPlate(plate)
   if (!vehicle) notFound()
+
+  const desfase = await getVehicleDesfase(vehicle.id)
 
   const since = new Date()
   since.setUTCDate(since.getUTCDate() - 30)
@@ -126,6 +130,8 @@ export default async function VehicleDetailPage({ params }: Props) {
           {tecnoDays !== null && <DocAlert label="Tecnomecánica" days={tecnoDays} />}
         </div>
       )}
+
+      <VehicleDesfaseCard desfase={desfase} />
 
       <div>
         <div className="flex items-center justify-between mb-3">

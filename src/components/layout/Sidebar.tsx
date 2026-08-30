@@ -6,7 +6,7 @@ import { signOut } from 'next-auth/react'
 import { cn } from '@/lib/utils'
 import {
   Car, LayoutDashboard, ArrowLeftRight,
-  CalendarDays, LogOut, Menu, X, BarChart2,
+  CalendarDays, LogOut, Menu, X, BarChart2, Wallet,
 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -15,6 +15,7 @@ const NAV_ITEMS = [
   { href: '/',             label: 'Dashboard',       icon: LayoutDashboard },
   { href: '/vehicles',     label: 'Vehículos',       icon: Car },
   { href: '/transactions', label: 'Transacciones',   icon: ArrowLeftRight },
+  { href: '/desfases',     label: 'Desfases',        icon: Wallet },
   { href: '/reports',      label: 'Reportes',        icon: BarChart2 },
   { href: '/worked-days',  label: 'Días trabajados', icon: CalendarDays },
 ]

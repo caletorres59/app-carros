@@ -541,7 +541,9 @@ Lee `HdvCarros/Carros.xlsx` directo con un parser de xlsx (no filas hardcodeadas
   - `BPN190 · 12 ago 2025 · $0 "NO TRABAJO"` → `WorkedDay(NOT_WORKED)`
   - fila sin placa `6 ago 2025 "REVISAR CONSIGNACION"` → nota en el vehículo o se descarta
 - `source = "import:excel"` en todo
-- **Criterio de aceptación:** `SUM(amount)` de las transacciones importadas = **$43.555.700**
+- **Criterio de aceptación (al importar):** `SUM(amount)` de las transacciones importadas = **$43.555.700**
+  (post-import bajó a **$42.048.500** al aplicar la regla 50/50 del BCP-242 —
+  todos los gastos de ese carro van a la mitad de Cale, ver `HANDOFF.md`)
 
 ### 5.4 Importador de WhatsApp (`prisma/import-whatsapp.ts`) — pendiente de archivos
 
@@ -786,7 +788,8 @@ Cada fase: objetivo, alcance, fuera de alcance, entregable, criterios de aceptac
 **Fuera de alcance:** UI nueva, roles nuevos, reportes nuevos.
 **Entregable:** app corriendo sobre Postgres con datos reales cargados.
 **Criterios de aceptación:**
-- `SUM(Transaction.amount)` = **$43.555.700**
+- `SUM(Transaction.amount)` `WHERE source='import:excel'` = **$43.334.000**
+  (era $43.555.700 antes de la corrección 50/50 del BCP-242)
 - 5 vehículos, N conductores, asignaciones vigentes con cuota
 - Los ~38 documentos subidos a R2 y visibles como `Document`
 - `npm run build` verde; dashboard, vehículos, transacciones y reportes siguen funcionando

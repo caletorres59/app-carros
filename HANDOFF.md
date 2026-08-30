@@ -27,11 +27,12 @@
 | Conductores | 4 (por alias: VINOTINTO, AZUL, PROFE, RAUL) |
 | Vehículos | 5 (BPN-190/POLO inactivo, sin asignación) |
 | Asignaciones vigentes | 4, con cuota **PROVISIONAL** |
-| Transacciones | 202 (201 con valor + 1 ajuste) — **suma $43.555.700 ✅ cuadra al peso** |
-| Cuotas semanales | 93 (generadas del histórico de pagos) |
-| Mantenimientos | 19 |
+| Transacciones (Excel) | 202 → **suma $42.048.500** (era $43.555.700; −$1.507.200 al pasar TODOS los gastos del BCP-242 a la mitad de Cale — sociedad 50/50) |
+| Transacciones (WhatsApp) | 34 (CVD-343: 23 · BCP-242: 11) — ver secciones abajo |
+| Cuotas semanales | ~119 (Excel + WhatsApp) |
+| Mantenimientos | 28 |
 | Documentos (Storage) | 38 (comprobantes + facturas + fotos) — 21 ligados a su transacción |
-| Días trabajados | 1 (el "NO TRABAJO" del Excel) |
+| Días trabajados | 6 (1 del Excel + 5 del WhatsApp CVD-343) |
 
 **Credenciales de prueba** (dev):
 - OWNER: `caletorres.eam@gmail.com` / `admin123`
@@ -70,6 +71,54 @@ npm run db:studio
 3. **Fechas SOAT/tecno** (sembradas del archivo viejo, pueden estar vencidas/erradas)
 4. **BPN-190 (POLO):** registrado inactivo. ¿Va a volver a operar?
 5. **Hueco sep 2025 – feb 2026:** el Excel no tiene nada ahí. ¿Existe en WhatsApp/Nequi?
+6. **Aveo (CVD-343) may–ago 2026 cargado desde WhatsApp** (`npm run import:whatsapp:cvd343`,
+   `source='import:whatsapp'`, notas con prefijo `[WhatsApp]`). Los montos de las cuotas
+   iban en capturas que no están en el export → lo estimado va marcado `MONTO PROVISIONAL`
+   / `MONTO PENDIENTE` en la nota. Confirmar: pagos del 5may, 12may, 7jul; el descuento
+   de $35k del 4ago; y pasar 3 facturas sin monto (aceite 4jun, alineación 31jul,
+   aceite 24ago). No afecta el criterio de P1 (se filtra por `source='import:excel'`).
+
+7. **Carro rojo (BCP-242) — sociedad 50/50 con Flac/Lucas (Bogotá)**
+   (`npm run import:whatsapp:bcp242`). El script:
+   - Partió la asignación: $300k hasta 2026-03-14, nueva **$240k** desde 2026-03-15.
+   - **Pasó TODOS los gastos del BCP-242 a la mitad de Cale** (sociedad 50/50): 14
+     gastos/mantenimientos del Excel divididos por 2 (+ `Maintenance.cost`), salvo
+     "día no trabajado" (lucro cesante, no se divide) y la llanta del 24-abr (el
+     admin ya la registró a la mitad). Tecno = caso especial ($370k con gaseosa ÷2
+     = $185k). Total gastos del carro (parte de Cale): **$1.822.000**. Por esto el
+     total del Excel bajó a $42.048.500.
+     ⚠️ Asume que la sociedad 50/50 aplica también a 2025 (conductor anterior). Si en
+     2025 el carro NO era 50/50, revertir los 12 ajustes de 2025 (buscar nota `½ sociedad`).
+   - Recomputó las 4 cuotas semanales de 2026 a base $240.000.
+   - Cargó 7 pagos + 4 gastos de may–jul 2026 (`source='import:whatsapp'`, gastos ya a la mitad).
+   - Actualizó SOAT BCP-242 → 2026-06-22, TECNO → 2027-04-24.
+   - **Pendiente de confirmar:** 6 de los 7 pagos son provisionales (montos netos que
+     reportó Flac en cuentas corridas); el reparto de las 2 grúas (¿mitad o ya venían
+     partidas?); las semanas sin registro claro del rojo (1jun, 11jun, 25jun–14jul);
+     el nombre del conductor real en Bogotá (sigue como alias VINOTINTO).
+   - Fechas SOAT/tecno que Flac dio de los otros carros (BOV-856, BYK-745, CVD-343)
+     quedaron **sin aplicar** — están en el `--dry-run` del script para revisarlas.
+
+---
+
+## ✅ Feature: Desfases (cartera por carro) — HECHO
+
+Vista nueva `/desfases` (menú lateral, OWNER + ADMIN). Muestra, por carro,
+**cuánto se debe** = Σ(`amountDue` − `amountPaid`) sobre las cuotas semanales
+PENDING/PARTIAL, + nº de semanas con deuda, movimientos "por confirmar"
+(los `[WhatsApp]` provisionales / en $0) y semanas sin registro.
+- Servicio: `src/lib/services/desfases.ts` (`getDesfases`, `getVehicleDesfase`).
+- Tarjeta de desfase también en el detalle de cada carro y alerta en el dashboard.
+- Solo lectura. Editar cuotas / marcar "confirmado" = P3.
+- El desfase cuenta **solo las cuotas de la asignación vigente** (el conductor/socio
+  actual). La deuda de conductores anteriores no se le carga al actual — p.ej. el
+  BCP-242 tuvo $300k/sem en 2025 con otro conductor; eso NO entra en la cartera de
+  Lucas (sociedad $240k desde 15-mar-2026).
+- Al 29-ago-2026 la flota debe **$2.077.000**: CVD-343 $750.000 · **BCP-242 (Lucas) $668.000**
+  · BYK-745 $472.000 · BOV-856 $187.000. Muchas semanas PARTIAL vienen de montos
+  provisionales de WhatsApp — el saldo real baja cuando Carlos los confirme.
+- Fix colateral: `formatDate`/`formatDateShort` ahora formatean en UTC (las fechas
+  del dominio son de calendario) — antes se mostraban un día antes en zona -05.
 
 ---
 

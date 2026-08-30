@@ -11,6 +11,8 @@
     "import:excel": "tsx --env-file=.env.local prisma/import-excel.ts",
     "import:docs": "tsx --env-file=.env.local prisma/import-documents.ts",
     "import:whatsapp": "tsx --env-file=.env.local prisma/import-whatsapp.ts",
+    "import:whatsapp:cvd343": "tsx --env-file=.env.local prisma/import-whatsapp-cvd343.ts",
+    "import:whatsapp:bcp242": "tsx --env-file=.env.local prisma/import-whatsapp-bcp242.ts",
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset --force && npm run seed && npm run import:excel"
   },

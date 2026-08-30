@@ -1,7 +1,7 @@
 import { auth } from '@/lib/auth'
 import { getDashboard } from '@/lib/services/dashboard'
 import { formatCurrency } from '@/lib/utils'
-import { Car, ArrowLeftRight, CalendarDays, TrendingUp, AlertCircle, Plus } from 'lucide-react'
+import { Car, ArrowLeftRight, CalendarDays, TrendingUp, AlertCircle, Plus, Wallet } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 
 import { Badge } from '@/components/ui/badge'
@@ -13,7 +13,8 @@ export default async function DashboardPage() {
   const isOwner = session?.user?.role === 'OWNER'
   const firstName = session?.user?.name?.split(' ')[0]
 
-  const { activeVehicles, txCount, incomeMonth, workedThisMonth } = await getDashboard()
+  const { activeVehicles, txCount, incomeMonth, workedThisMonth, totalSaldo, vehiculosConDeuda } =
+    await getDashboard()
 
   return (
     <div className="p-4 md:p-8 max-w-5xl mx-auto space-y-8">
@@ -95,6 +96,25 @@ export default async function DashboardPage() {
           </Card>
         )}
       </div>
+
+      {/* Desfase: lo que deben los carros */}
+      {vehiculosConDeuda > 0 && (
+        <Link href="/desfases">
+          <Card className="border-0 shadow-sm bg-red-50 border-l-4 border-l-red-400 hover:shadow-md transition-shadow">
+            <CardContent className="pt-4 pb-4 px-5 flex items-start gap-3">
+              <Wallet className="h-4 w-4 text-red-600 mt-0.5 shrink-0" />
+              <div>
+                <p className="text-sm font-medium text-red-900">
+                  {vehiculosConDeuda} carro{vehiculosConDeuda === 1 ? '' : 's'} con saldo pendiente
+                </p>
+                <p className="text-xs text-red-700 mt-0.5">
+                  {formatCurrency(totalSaldo)} en total · ver desfases
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
+      )}
 
       {/* Vehículos */}
       <div>
