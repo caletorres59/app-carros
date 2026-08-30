@@ -53,8 +53,8 @@ export function MonthlyBarChart({ data }: { data: MonthBar[] }) {
         />
         <Tooltip content={<TooltipContent />} cursor={{ fill: 'var(--muted)' }} />
         <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
-        <Bar dataKey="income"  name="Ingresos" fill="#10b981" radius={[4,4,0,0]} maxBarSize={32} />
-        <Bar dataKey="expense" name="Gastos"   fill="#f43f5e" radius={[4,4,0,0]} maxBarSize={32} />
+        <Bar dataKey="income"  name="Ingresos" fill="#10b981" radius={[4,4,0,0]} maxBarSize={32} isAnimationActive={false} />
+        <Bar dataKey="expense" name="Gastos"   fill="#f43f5e" radius={[4,4,0,0]} maxBarSize={32} isAnimationActive={false} />
       </BarChart>
     </ResponsiveContainer>
   )
@@ -123,7 +123,7 @@ export function MiniBarChart({ data }: { data: { name: string; value: number }[]
           formatter={(v: unknown) => [COP(Number(v)), '']}
           cursor={{ fill: 'var(--muted)' }}
         />
-        <Bar dataKey="value" radius={[4,4,0,0]} maxBarSize={28}>
+        <Bar dataKey="value" radius={[4,4,0,0]} maxBarSize={28} isAnimationActive={false}>
           {data.map((_entry, i) => (
             <Cell key={i} fill={i % 2 === 0 ? '#10b981' : '#f43f5e'} />
           ))}

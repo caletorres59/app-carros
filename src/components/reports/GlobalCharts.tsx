@@ -44,8 +44,8 @@ export function VehicleBarChart({ data }: { data: VehicleBar[] }) {
         />
         <Tooltip content={<BarTooltip />} cursor={{ fill: 'var(--muted)' }} />
         <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
-        <Bar dataKey="income"  name="Ingresos" fill="#10b981" radius={[4,4,0,0]} maxBarSize={28} />
-        <Bar dataKey="expense" name="Gastos"   fill="#f43f5e" radius={[4,4,0,0]} maxBarSize={28} />
+        <Bar dataKey="income"  name="Ingresos" fill="#10b981" radius={[4,4,0,0]} maxBarSize={28} isAnimationActive={false} />
+        <Bar dataKey="expense" name="Gastos"   fill="#f43f5e" radius={[4,4,0,0]} maxBarSize={28} isAnimationActive={false} />
       </BarChart>
     </ResponsiveContainer>
   )
@@ -85,6 +85,7 @@ export function IncomePieChart({ data }: { data: PieSlice[] }) {
           innerRadius={55}
           outerRadius={85}
           paddingAngle={3}
+          isAnimationActive={false}
         >
           {withPct.map((_, i) => (
             <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />

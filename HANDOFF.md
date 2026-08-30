@@ -2,10 +2,10 @@
 
 **Última sesión: 30 ago 2026** · rama `feat/v4-fundacion` · Claude Code
 
-Estado: **P0 · P1 · P2 · P3 · P4 · P5 hechos** · **P6 casi** (+ imports WhatsApp y Desfases).
-Commits en la rama, **sin push todavía**. `build` · `lint` · `tsc` verdes.
+Estado: **P0 · P1 · P2 · P3 · P4 · P5 · P6 hechos** (+ imports WhatsApp y Desfases).
+Sigue **P7**. Commits en la rama, **sin push todavía**. `build` · `lint` · `tsc` verdes.
 
-## 📊 P6 — Días trabajados + Reportes (casi hecho, 30-ago)
+## 📊 P6 — Días trabajados + Reportes (HECHO, 30-ago)
 
 - **Paso 1 (commit `175d991`)**: `/worked-days` — matriz mensual (carros × días,
   4 estados + nota), badge en el menú con los carros sin marcar hoy, y panel
@@ -17,8 +17,16 @@ Commits en la rama, **sin push todavía**. `build` · `lint` · `tsc` verdes.
   nuevos: `/reports/{cartera,mantenimiento,novedades,legal,operacion,conductores}`
   (+ `/global` que ya existía). Servicios: `reports.ts` (funciones nuevas) y
   `reports-cartera.ts`. Charts: `src/components/reports/MiniCharts.tsx`.
-- **FALTA para cerrar P6**: smoke-test visual de las 6 páginas de reportes nuevas,
-  y marcar P6 ✅ en `SPEC.md`. (Datos de prueba de la matriz ya borrados.)
+- **Cierre P6 (30-ago)**: smoke-test visual de las 7 páginas de reportes + matriz
+  con los 3 roles. Dos fixes:
+  - Las gráficas de Recharts no pintaban en el primer render (bug de animación de
+    Recharts 3 + React 19 StrictMode: los `<Bar>`/`<Line>`/`<Pie>` quedan en 0 hasta
+    un resize/scroll). Solución: `isAnimationActive={false}` en todas las series de
+    `MiniCharts.tsx`, `GlobalCharts.tsx`, `ReportsCharts.tsx`.
+  - "Quitar la marca" en la matriz de días **borra** la fila `WorkedDay`
+    (`DELETE /api/worked-days` → `deleteWorkedDay`) en vez de mandar `status:'WORKED'`.
+  - Datos de prueba de la matriz ya borrados. `reports/operacion` y varios reportes
+    sólo muestran carros con datos (p.ej. sólo CVD-343 tiene días marcados).
 
 ## 🗂️ P5 — Documentos + facturas + contratos (HECHO, 30-ago)
 

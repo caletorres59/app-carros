@@ -52,7 +52,7 @@ export function CategoryBars({
           tickFormatter={(v) => (money ? `$${(v / 1_000_000).toFixed(1)}M` : String(v))}
         />
         <Tooltip content={<SimpleTooltip money={money} />} cursor={{ fill: 'var(--muted)' }} />
-        <Bar dataKey="value" name="Total" radius={[4, 4, 0, 0]} maxBarSize={40}>
+        <Bar dataKey="value" name="Total" radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false}>
           {data.map((_, i) => (
             <Cell key={i} fill={COLORS[i % COLORS.length]} />
           ))}
@@ -80,7 +80,7 @@ export function TrendLine({
         <XAxis dataKey="label" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
         <YAxis tick={{ fontSize: 10 }} axisLine={false} tickLine={false} width={money ? 48 : 28} />
         <Tooltip content={<SimpleTooltip money={money} />} />
-        <Line type="monotone" dataKey="value" name="Total" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3 }} />
+        <Line type="monotone" dataKey="value" name="Total" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
       </LineChart>
     </ResponsiveContainer>
   )
@@ -106,7 +106,7 @@ export function StackedBars({
         <Tooltip content={<SimpleTooltip money={false} />} cursor={{ fill: 'var(--muted)' }} />
         <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11 }} />
         {keys.map((k) => (
-          <Bar key={k.key} dataKey={k.key} name={k.name} stackId="a" fill={k.color} maxBarSize={36} />
+          <Bar key={k.key} dataKey={k.key} name={k.name} stackId="a" fill={k.color} maxBarSize={36} isAnimationActive={false} />
         ))}
       </BarChart>
     </ResponsiveContainer>

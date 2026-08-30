@@ -755,8 +755,8 @@ Pantalla única + detalle:
 
 Cada fase: objetivo, alcance, fuera de alcance, entregable, criterios de aceptación. Estimaciones en días de desarrollo efectivo.
 
-> **Estado a 30 ago 2026:** P0 · P1 · P2 · P3 · P4 · P5 ✅ completados y verificados
-> (rama `feat/v4-fundacion`, sin push). Sigue P6. Detalle: ver `HANDOFF.md`.
+> **Estado a 30 ago 2026:** P0 · P1 · P2 · P3 · P4 · P5 · P6 ✅ completados y verificados
+> (rama `feat/v4-fundacion`, sin push). Sigue P7. Detalle: ver `HANDOFF.md`.
 
 ### P0 — Higiene y fundaciones · ½ día — ✅ HECHO
 
@@ -866,7 +866,14 @@ Cada fase: objetivo, alcance, fuera de alcance, entregable, criterios de aceptac
 **Entregable:** todo documento (comprobante, factura, contrato, foto legal) vive en la app y está asociado.
 **Criterios de aceptación:** subir una factura y dividirla en 3 líneas ligadas; abrir un contrato y ver su PDF; el dashboard lista transacciones sin factura y contratos sin documento.
 
-### P6 — Días trabajados + Reportes completos · 5–7 días
+### P6 — Días trabajados + Reportes completos · 5–7 días — ✅ HECHO (30-ago-2026)
+
+> Notas: los 6 reportes nuevos (`/reports/{cartera,mantenimiento,novedades,legal,
+> operacion,conductores}`) + `/reports/global` verificados en el navegador con los
+> 3 roles. Fix P6-cierre: las gráficas de Recharts no pintaban en el primer render
+> (bug animación Recharts 3 + React 19 StrictMode) → `isAnimationActive={false}` en
+> todas las series. Fix: "Quitar la marca" en la matriz de días borra la fila
+> (`DELETE /api/worked-days`) en vez de marcarla WORKED.
 
 **Objetivo:** visibilidad total.
 **Alcance:**

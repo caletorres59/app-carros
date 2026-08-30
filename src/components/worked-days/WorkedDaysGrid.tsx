@@ -61,16 +61,22 @@ export function WorkedDaysGrid({ year, month, daysInMonth, rows: initialRows }: 
     setBusy(true)
     setError('')
     try {
-      const res = await fetch('/api/worked-days', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          vehicleId: sel.vehicleId,
-          date: iso(sel.day),
-          status: status ?? 'WORKED',
-          notes: note || null,
-        }),
-      })
+      const res = status
+        ? await fetch('/api/worked-days', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              vehicleId: sel.vehicleId,
+              date: iso(sel.day),
+              status,
+              notes: note || null,
+            }),
+          })
+        : await fetch('/api/worked-days', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ vehicleId: sel.vehicleId, date: iso(sel.day) }),
+          })
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? 'Error')
       setRows((prev) =>
         prev.map((r) =>
@@ -78,7 +84,7 @@ export function WorkedDaysGrid({ year, month, daysInMonth, rows: initialRows }: 
             ? {
                 ...r,
                 days: r.days.map((c, i) =>
-                  i === sel.day - 1 ? { status, notes: note || null } : c,
+                  i === sel.day - 1 ? { status, notes: status ? note || null : null } : c,
                 ),
               }
             : r,

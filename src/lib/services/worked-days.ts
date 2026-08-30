@@ -4,7 +4,7 @@ import { calendarDate, parseCalendarDate, isoWeekStart, toCalendarISO } from '@/
 import { writeAudit } from '@/lib/audit'
 import { AppError } from '@/domain/errors'
 import { addChargeAdjustment } from '@/lib/services/charges'
-import type { SetWorkedDayInput } from '@/lib/validators/worked-days'
+import type { SetWorkedDayInput, DeleteWorkedDayInput } from '@/lib/validators/worked-days'
 
 const NO_WORK: WorkedStatus[] = ['NOT_WORKED', 'WORKSHOP']
 const AJUSTE_TAG = 'días no trabajados'
@@ -75,6 +75,22 @@ export async function setWorkedDay(input: SetWorkedDayInput, actorId: string) {
     entityId: `${input.vehicleId}:${input.date}`,
     after: { status: input.status },
   })
+}
+
+/** Quita la marca de un día (borra la fila WorkedDay si existe). */
+export async function deleteWorkedDay(input: DeleteWorkedDayInput, actorId: string) {
+  const date = parseCalendarDate(input.date)
+  const { count } = await db.workedDay.deleteMany({
+    where: { vehicleId: input.vehicleId, date },
+  })
+  if (count > 0) {
+    await writeAudit({
+      actorId,
+      action: 'workedday.clear',
+      entity: 'WorkedDay',
+      entityId: `${input.vehicleId}:${input.date}`,
+    })
+  }
 }
 
 // ─────────────────────────── Hoy: qué falta marcar ───────────────────────────
