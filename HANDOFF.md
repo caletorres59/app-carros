@@ -2,8 +2,43 @@
 
 **Última sesión: 30 ago 2026** · rama `feat/v4-fundacion` · Claude Code
 
-Estado: **P0 · P1 · P2 · P3 · P4 · P5 · P6 hechos** (+ imports WhatsApp y Desfases).
-Sigue **P7**. Commits en la rama, **sin push todavía**. `build` · `lint` · `tsc` verdes.
+Estado: **P0 · P1 · P2 · P3 · P4 · P5 · P6 · P7 hechos** (+ imports WhatsApp y Desfases).
+Falta **`git push` + PR + deploy a Vercel**. Commits en la rama, **sin push todavía**.
+`build` · `lint` · `tsc` verdes.
+
+## 🔔 P7 — Alertas legales + Notificaciones (HECHO, 30-ago)
+
+- **Motor** `src/lib/services/alerts.ts` → `runAlertSweep()`:
+  - `doc.expiring`: recorre `VehicleDocument` con `expiryDate`; avisa a 30 / 15 / 7
+    días y "vencido". Ignora vencimientos de hace > 120 días (datos viejos del seed).
+  - `payment.overdue`: `getCarteraSemanal()` → cuotas de la semana en curso con
+    `falta > 0` y ≥ 2 días de atraso.
+  - Los avisos son `Notification` in-app para OWNER/ADMIN, **idempotentes** por
+    `payload.dedupeKey` (`<vehicleDocId>:<umbral>` o `<weeklyChargeId>`).
+    `notifyOwnerAdminOnce()` en `src/lib/notify.ts`.
+- **Disparo**: `GET`/`POST /api/alerts/sweep` — cron manda
+  `Authorization: Bearer $CRON_SECRET`; sin sesión y sin secreto → 401. Con sesión
+  OWNER/ADMIN también corre. `vercel.json` tiene el cron diario (12:00 UTC = 7am
+  Pereira). `npm run alertas:generate` lo corre local. Botón **"Revisar
+  vencimientos"** en `/notificaciones` (solo OWNER/ADMIN).
+- **Canal externo** `src/lib/notify-external.ts`: si `RESEND_API_KEY`+`MAIL_FROM`
+  o `WHATSAPP_API_URL`+`WHATSAPP_API_TOKEN` están seteadas, además despacha
+  email / WhatsApp a owner/admin. Sin config → no-op silencioso (Fase A). Nuevas
+  vars en `.env.example`: `CRON_SECRET`, `RESEND_API_KEY`, `MAIL_FROM`,
+  `WHATSAPP_API_URL/TOKEN`, `OWNER_PHONE`, `ADMIN_PHONE`.
+- `/notificaciones`: iconos por tipo, botón de barrido. Sidebar "Avisos" = la campana.
+- **Probado (30-ago)**: subí el SOAT de BOV-856 a 20 días → `npm run alertas:generate`
+  creó "SOAT de BOV-856 vence en 20 días" + apareció en el dashboard. Re-correr = 0
+  nuevos (idempotente). Datos de prueba revertidos (SOAT BOV-856 a 2026-05-04, avisos
+  borrados). **Al volver, correr el botón "Revisar vencimientos" para poblar los avisos reales.**
+
+## ⏭️ Deploy (lo único que falta)
+
+1. `git push -u origin feat/v4-fundacion` + PR a `main`.
+2. Vercel: importar el repo, setear TODAS las vars de `.env.local` + `CRON_SECRET`
+   (`openssl rand -hex 32`). `NEXTAUTH_URL` = el dominio de Vercel.
+3. El cron de `vercel.json` corre solo una vez desplegado.
+4. Opcional: setear `RESEND_API_KEY`+`MAIL_FROM` para que los avisos salgan por email.
 
 ## 📊 P6 — Días trabajados + Reportes (HECHO, 30-ago)
 

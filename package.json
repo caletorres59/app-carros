@@ -17,6 +17,7 @@
     "cuotas:reales": "tsx --env-file=.env.local prisma/update-cuotas-reales.ts",
     "docs:legales": "tsx --env-file=.env.local prisma/update-docs-legales.ts",
     "charges:generate": "tsx --env-file=.env.local prisma/generate-charges.ts",
+    "alertas:generate": "tsx --env-file=.env.local prisma/generate-alerts.ts",
     "p4:corregir": "tsx --env-file=.env.local prisma/p4-corregir-cartera.ts",
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset --force && npm run seed && npm run import:excel"

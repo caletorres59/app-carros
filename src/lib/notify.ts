@@ -1,13 +1,20 @@
 import { db } from '@/lib/db'
 import { writeAudit } from '@/lib/audit'
 import { formatCurrency, formatDate } from '@/lib/utils'
+import { sendExternalAviso, type ExternalAviso } from '@/lib/notify-external'
 
-// Notificaciones. SIN email (decisión del dueño): el aviso a owner/admin es
-// in-app — filas `Notification` (channel 'inapp') + el contador en el sidebar.
-// El enganche de email/WhatsApp queda como TODO (ver env.RESEND_API_KEY).
+// Notificaciones a owner/admin. Siempre in-app — filas `Notification`
+// (channel 'inapp') + el contador en el sidebar. Si hay un canal externo
+// configurado (email/WhatsApp, ver .env.example), además se despacha por ahí;
+// si no, queda solo el aviso in-app (decisión del dueño para la Fase A).
 
-/** Crea una Notification in-app para cada OWNER / ADMIN activo. */
-async function notifyOwnerAdmin(type: string, payload: Record<string, unknown>): Promise<void> {
+/** Crea una Notification in-app para cada OWNER / ADMIN activo y, si hay canal
+ *  externo configurado, despacha el aviso por email/WhatsApp. */
+async function notifyOwnerAdmin(
+  type: string,
+  payload: Record<string, unknown>,
+  external?: Omit<ExternalAviso, 'type'>,
+): Promise<void> {
   const recipients = await db.user.findMany({
     where: { role: { in: ['OWNER', 'ADMIN'] }, isActive: true },
     select: { id: true },
@@ -22,7 +29,15 @@ async function notifyOwnerAdmin(type: string, payload: Record<string, unknown>):
       status: 'pending',
     })),
   })
-  // TODO(email/WhatsApp): si env.RESEND_API_KEY / WHATSAPP_API_URL, despachar aquí.
+
+  const aviso: ExternalAviso = external
+    ? { type, ...external }
+    : {
+        type,
+        title: typeof payload.title === 'string' ? payload.title : type,
+        href: typeof payload.href === 'string' ? payload.href : undefined,
+      }
+  await sendExternalAviso(aviso)
 }
 
 interface NovedadLike {
@@ -84,4 +99,50 @@ export async function notifyPaymentOverdue(o: OverdueLike): Promise<void> {
     title: `${o.plate}${o.driverName ? ` · ${o.driverName}` : ''} debe ${formatCurrency(o.falta)} (${o.diasDeAtraso} días de atraso)`,
     href: '/pagos',
   })
+}
+
+// ─────────────────────────── Avisos idempotentes (barrido de alertas) ───────────────────────────
+
+interface AvisoOnce {
+  type: string
+  /** Clave única del aviso: si ya existe una Notification de este `type` con este
+   *  `dedupeKey` en el payload, no se vuelve a crear. */
+  dedupeKey: string
+  title: string
+  href?: string
+  body?: string
+}
+
+/** Crea el aviso a owner/admin una sola vez por `dedupeKey`. Devuelve cuántos
+ *  destinatarios nuevos se notificaron (0 si ya existía). */
+export async function notifyOwnerAdminOnce(a: AvisoOnce): Promise<number> {
+  const already = await db.notification.findFirst({
+    where: { type: a.type, payload: { path: ['dedupeKey'], equals: a.dedupeKey } },
+    select: { id: true },
+  })
+  if (already) return 0
+
+  const recipients = await db.user.findMany({
+    where: { role: { in: ['OWNER', 'ADMIN'] }, isActive: true },
+    select: { id: true },
+  })
+  if (recipients.length === 0) return 0
+
+  await db.notification.createMany({
+    data: recipients.map((r) => ({
+      recipientId: r.id,
+      channel: 'inapp',
+      type: a.type,
+      payload: { dedupeKey: a.dedupeKey, title: a.title, href: a.href ?? null },
+      status: 'pending',
+    })),
+  })
+  await sendExternalAviso({ type: a.type, title: a.title, body: a.body, href: a.href })
+  await writeAudit({
+    action: `notify.${a.type}`,
+    entity: 'Notification',
+    entityId: a.dedupeKey,
+    after: { channel: 'inapp', title: a.title },
+  })
+  return recipients.length
 }

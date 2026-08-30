@@ -755,8 +755,9 @@ Pantalla única + detalle:
 
 Cada fase: objetivo, alcance, fuera de alcance, entregable, criterios de aceptación. Estimaciones en días de desarrollo efectivo.
 
-> **Estado a 30 ago 2026:** P0 · P1 · P2 · P3 · P4 · P5 · P6 ✅ completados y verificados
-> (rama `feat/v4-fundacion`, sin push). Sigue P7. Detalle: ver `HANDOFF.md`.
+> **Estado a 30 ago 2026:** P0 · P1 · P2 · P3 · P4 · P5 · P6 · P7 ✅ completados y
+> verificados (rama `feat/v4-fundacion`, sin push). Falta: `git push` + PR +
+> deploy a Vercel. Detalle: ver `HANDOFF.md`.
 
 ### P0 — Higiene y fundaciones · ½ día — ✅ HECHO
 
@@ -884,7 +885,16 @@ Cada fase: objetivo, alcance, fuera de alcance, entregable, criterios de aceptac
 **Entregable:** catálogo de reportes navegable.
 **Criterios de aceptación:** cada reporte de 6.14 existe, carga con los datos reales y es coherente con el dashboard; la matriz de días trabajados permite marcar un mes completo.
 
-### P7 — Alertas legales + Notificaciones · 3–4 días
+### P7 — Alertas legales + Notificaciones · 3–4 días — ✅ HECHO (30-ago-2026)
+
+> Notas: sin canal externo activo en Fase A → los avisos `doc.expiring` y
+> `payment.overdue` son **in-app** (`Notification`), idempotentes por `dedupeKey`.
+> Motor: `src/lib/services/alerts.ts` (`runAlertSweep`). Disparo: `GET/POST
+> /api/alerts/sweep` (cron con `Authorization: Bearer $CRON_SECRET`, o sesión
+> OWNER/ADMIN), `vercel.json` con cron diario 12:00 UTC, y `npm run alertas:generate`.
+> El botón "Revisar vencimientos" en `/notificaciones` lo corre a mano.
+> `src/lib/notify-external.ts` despacha email (Resend) / WhatsApp si las variables
+> de entorno están seteadas; si no, no-op silencioso.
 
 **Objetivo:** que la app avise sola.
 **Alcance:**

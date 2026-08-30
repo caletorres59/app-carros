@@ -31,6 +31,16 @@ export const env = {
   ADMIN_EMAIL: required('ADMIN_EMAIL'),
 
   RESEND_API_KEY: optional('RESEND_API_KEY'),
+  MAIL_FROM: optional('MAIL_FROM'),
   WHATSAPP_API_URL: optional('WHATSAPP_API_URL'),
   WHATSAPP_API_TOKEN: optional('WHATSAPP_API_TOKEN'),
+
+  // Secreto para disparar el barrido de alertas desde un cron (Vercel Cron, etc.).
+  // Si no está seteado, el endpoint /api/alerts/sweep solo acepta sesión OWNER/ADMIN.
+  CRON_SECRET: optional('CRON_SECRET'),
+
+  // Avisos externos al owner/admin. Si no hay canal configurado, los avisos son
+  // solo in-app (decisión de Cale para la Fase A).
+  OWNER_PHONE: optional('OWNER_PHONE'),
+  ADMIN_PHONE: optional('ADMIN_PHONE'),
 }
