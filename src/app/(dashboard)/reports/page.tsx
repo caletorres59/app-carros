@@ -2,8 +2,21 @@ import { auth } from '@/lib/auth'
 import { getMonthlyReport } from '@/lib/services/reports'
 import { formatCurrency, cn } from '@/lib/utils'
 import { MonthlyBarChart, VehicleBreakdown, ExpenseAlert } from '@/components/reports/ReportsCharts'
+import { Card, CardContent } from '@/components/ui/card'
 import Link from 'next/link'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import {
+  ChevronLeft, ChevronRight, Wallet, Wrench, Bell, ShieldCheck, CalendarDays, Users, BarChart2,
+} from 'lucide-react'
+
+const CATEGORIAS = [
+  { href: '/reports/global', label: 'Global', desc: 'Rentabilidad por carro, mejor/peor', icon: BarChart2 },
+  { href: '/reports/cartera', label: 'Cartera y cobro', desc: 'Aging, cumplimiento por conductor', icon: Wallet },
+  { href: '/reports/mantenimiento', label: 'Mantenimiento', desc: 'Gasto por carro y categoría, próximos', icon: Wrench },
+  { href: '/reports/novedades', label: 'Novedades', desc: 'Tiempos de resolución, tendencia', icon: Bell },
+  { href: '/reports/legal', label: 'Legal', desc: 'SOAT, tecno y contratos', icon: ShieldCheck },
+  { href: '/reports/operacion', label: 'Operación', desc: 'Días trabajados, disponibilidad', icon: CalendarDays },
+  { href: '/reports/conductores', label: 'Conductores', desc: 'Scorecard por conductor', icon: Users },
+]
 
 function toMonthParam(year: number, month: number) {
   return `${year}-${String(month).padStart(2, '0')}`
@@ -35,12 +48,20 @@ export default async function ReportsPage({ searchParams }: Props) {
             </p>
           )}
         </div>
-        <Link
-          href="/reports/global"
-          className="text-xs font-medium bg-primary text-primary-foreground px-3 py-1.5 rounded-lg hover:opacity-90 transition-opacity"
-        >
-          Reporte global
-        </Link>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        {CATEGORIAS.map((c) => (
+          <Link key={c.href} href={c.href}>
+            <Card className="border-0 shadow-sm hover:shadow-md transition-shadow h-full">
+              <CardContent className="p-4">
+                <c.icon className="h-4 w-4 text-primary mb-2" />
+                <p className="text-sm font-semibold">{c.label}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{c.desc}</p>
+              </CardContent>
+            </Card>
+          </Link>
+        ))}
       </div>
 
       <div className="bg-background rounded-xl p-4 shadow-sm">
