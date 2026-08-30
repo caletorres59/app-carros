@@ -13,6 +13,7 @@ export async function GET(req: NextRequest) {
       vehicleId: searchParams.get('vehicleId') ?? undefined,
       kind: (searchParams.get('kind') as TxKind | null) ?? undefined,
       month: searchParams.get('month') ?? undefined,
+      sinFactura: searchParams.get('sinFactura') === '1',
       take: 200,
     })
     return NextResponse.json(data)

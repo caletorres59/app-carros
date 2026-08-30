@@ -18,6 +18,7 @@ interface ListParams {
   vehicleId?: string
   kind?: TxKind
   month?: string // "2026-04"
+  sinFactura?: boolean // solo gastos manuales sin documento ligado
   take?: number
 }
 
@@ -32,12 +33,17 @@ export async function listTransactions(params: ListParams = {}) {
       lt: new Date(Date.UTC(y, m, 1)),
     }
   }
+  if (params.sinFactura) {
+    where.kind = { in: ['EXPENSE', 'MAINTENANCE'] }
+    where.source = 'manual'
+    where.documentLinks = { none: {} }
+  }
   return db.transaction.findMany({
     where,
     include: {
       vehicle: { select: { plate: true, alias: true } },
       driver: { select: { firstName: true, lastName: true } },
-      _count: { select: { documentLinks: true } },
+      documentLinks: { select: { document: { select: { id: true, kind: true } } } },
     },
     orderBy: { date: 'desc' },
     take: params.take ?? 100,

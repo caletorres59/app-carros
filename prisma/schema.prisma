@@ -433,8 +433,9 @@ model Document {
 
   uploadedById String?
   uploadedBy   User?    @relation("DocUploadedBy", fields: [uploadedById], references: [id])
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime? // soft-delete; el archivo en Storage se conserva
 
   links           DocumentLink[]
   contract        DriverContract?

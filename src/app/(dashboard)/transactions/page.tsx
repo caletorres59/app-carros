@@ -4,7 +4,7 @@ import { formatCurrency, formatDate, cn } from '@/lib/utils'
 import { TX_KIND_LABEL } from '@/domain/labels'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Plus, ArrowDownCircle, ArrowUpCircle, Wrench, Scale } from 'lucide-react'
+import { Plus, ArrowDownCircle, ArrowUpCircle, Wrench, Scale, FileText } from 'lucide-react'
 import Link from 'next/link'
 import type { TxKind } from '@prisma/client'
 
@@ -81,9 +81,24 @@ export default async function TransactionsPage() {
                     {t.category || TX_KIND_LABEL[t.kind]}
                     {t.notes ? ` · ${t.notes}` : ''}
                   </p>
-                  {t.direction === 'OUT' && t.source === 'manual' && t._count.documentLinks === 0 && (
-                    <p className="text-xs text-amber-600 font-medium mt-0.5">Sin factura</p>
-                  )}
+                  {t.direction === 'OUT' &&
+                    (t.documentLinks.length > 0 ? (
+                      <Link
+                        href={`/documentos/${t.documentLinks[0].document.id}`}
+                        className="text-xs text-blue-600 font-medium mt-0.5 inline-flex items-center gap-1 hover:underline"
+                      >
+                        <FileText className="h-3 w-3" /> factura
+                      </Link>
+                    ) : (
+                      t.source === 'manual' && (
+                        <Link
+                          href={`/documentos/nuevo?vehicleId=${t.vehicleId}&linkTx=${t.id}`}
+                          className="text-xs text-amber-600 font-medium mt-0.5 hover:underline"
+                        >
+                          Sin factura — adjuntar
+                        </Link>
+                      )
+                    ))}
                 </div>
                 <div className="text-right shrink-0">
                   <p className={cn('font-semibold text-sm', t.direction === 'IN' ? 'text-emerald-700' : 'text-red-700')}>
