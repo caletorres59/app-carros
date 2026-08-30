@@ -1,9 +1,36 @@
 # HANDOFF — FlotaManager
 
-**Última sesión: 29 ago 2026** · rama `feat/v4-fundacion` · Claude Code
+**Última sesión: 30 ago 2026** · rama `feat/v4-fundacion` · Claude Code
 
 Estado: **P0 · P1 · P2 · P3 hechos** (+ imports de WhatsApp y vista Desfases).
+**P4 EN CURSO** — plan en `~/.claude/plans/snuggly-purring-turtle.md`.
 Commits en la rama, **sin push todavía**. `build` · `lint` · `tsc` verdes.
+
+---
+
+## 🔧 P4 — Pagos, cartera, cargos semanales y dashboard (en curso)
+
+### Paso 0 — Datos (HECHO, 30-ago)
+- **Cuotas reales confirmadas por Cale** (`npm run cuotas:reales`): `weeklyRate` =
+  lo que le LLEGA a Cale. VINOTINTO/BCP-242 $240.000; AZUL/PROFE/RAUL $270.000
+  (bruta $330.000 − $60.000 que Sara descuenta siempre antes de consignar; el
+  registro de $270k ES la semana saldada, no parcial). `adminFee` = $60.000
+  informativo. BYK-745 subió de $255k→$270k → sus 23 cuotas semanales recalculadas
+  (varias semanas quedaron PARTIAL por $15k — **revisar con Cale** si históricamente
+  BYK-745 sí era $255k). Seed actualizado.
+- **Chat "Ivan Torres"** (mecánico del Symbol/BCP-242) cargado
+  (`npm run import:whatsapp:ivantorres`): 5 gastos de taller abr–ago 2026, todos
+  ÷2 sociedad. Con monto: 23-abr $130k (bujías/filtros), 1-jul $180k (culata/válvulas),
+  26-ago $200k. **MONTO PENDIENTE** (amount 0, Cale completa contra los PDF):
+  19-jun (abono reparación motor) y 24-ago ("Cuenta Renault symbol Agosto 24").
+  ⚠ verificar que el gasto del 26-ago sea del Symbol y no de otro carro.
+- `SUM(amount) WHERE source='import:whatsapp'` = **$5.676.500** (era $5.166.500).
+
+### Pasos 1–7 — pendientes (ver plan)
+1 motor de cargos semanales (backfill histórico completo — la cartera se va a
+inflar, Cale la depura) · 2 registrar pago con comprobante · 3 cartera semanal ·
+4 gasto/mantenimiento con factura · 5 dashboard OWNER (feed polling + alertas) ·
+6 dashboard ADMIN + avisos in-app · 7 cierre.
 
 ---
 

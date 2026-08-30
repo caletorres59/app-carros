@@ -13,6 +13,9 @@
     "import:whatsapp": "tsx --env-file=.env.local prisma/import-whatsapp.ts",
     "import:whatsapp:cvd343": "tsx --env-file=.env.local prisma/import-whatsapp-cvd343.ts",
     "import:whatsapp:bcp242": "tsx --env-file=.env.local prisma/import-whatsapp-bcp242.ts",
+    "import:whatsapp:ivantorres": "tsx --env-file=.env.local prisma/import-whatsapp-ivantorres.ts",
+    "cuotas:reales": "tsx --env-file=.env.local prisma/update-cuotas-reales.ts",
+    "charges:generate": "tsx --env-file=.env.local prisma/generate-charges.ts",
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset --force && npm run seed && npm run import:excel"
   },

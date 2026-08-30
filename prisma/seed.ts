@@ -2,8 +2,14 @@
 //   - 5 vehículos (BPN-190 inactivo — no está operando)
 //   - Usuarios: OWNER (Carlos), ADMIN (Sara), y un DRIVER por conductor activo
 //   - Conductores identificados por alias (nombres reales pendientes)
-//   - Asignación vigente por vehículo activo, con cuota PROVISIONAL (confirmar con el dueño)
+//   - Asignación vigente por vehículo activo
 //   - Documentos legales (SOAT/tecno) con fechas PROVISIONALES del archivo viejo
+//
+// Cuotas confirmadas por Cale (ago-2026): la cuota que le LLEGA a Cale es
+// $270.000/semana (bruta $330.000 − $60.000 que retiene Sara antes de consignar);
+// el vinotinto/BCP-242 es $240.000 (sociedad Bogotá, sin fee). `weeklyRate` guarda
+// lo que le llega a Cale; `adminFee` es informativo. El histórico partido de
+// BCP-242 ($300k hasta 2026-03-14) lo arma `import-whatsapp-bcp242.ts`.
 //
 // Idempotente: usa upsert por clave natural. Correr con `npm run seed`.
 
@@ -27,6 +33,7 @@ type VehicleSeed = {
   driverAlias?: string
   weeklyRate?: number
   adminFee?: number
+  assignmentNote?: string
   paymentWeekday?: number // 1=lun … 7=dom
   // Documentos legales conocidos (provisionales)
   soatExpiry?: string
@@ -37,25 +44,29 @@ const VEHICLES: VehicleSeed[] = [
   {
     plate: 'BCP-242', alias: 'VINOTINTO', brand: 'Renault', model: 'Symbol', year: 2004,
     color: 'Vinotinto', currentKm: 217463, status: 'ACTIVE',
-    driverAlias: 'VINOTINTO', weeklyRate: 300000, adminFee: 0, paymentWeekday: 1,
+    driverAlias: 'VINOTINTO', weeklyRate: 240000, adminFee: 0, paymentWeekday: 1,
+    assignmentNote: 'Sociedad 50/50 con Flac/Lucas (Bogotá). Cuota $240.000/semana; todo gasto se divide por mitad. (El histórico $300k hasta 2026-03-14 lo arma import-whatsapp-bcp242.ts.)',
     soatExpiry: '2025-06-20', tecnoExpiry: '2026-04-23',
   },
   {
     plate: 'BOV-856', alias: 'AZUL', brand: 'Renault', model: 'Symbol', year: 2018,
     color: 'Azul', status: 'ACTIVE',
     driverAlias: 'AZUL', weeklyRate: 270000, adminFee: 60000, paymentWeekday: 4,
+    assignmentNote: 'Cuota confirmada por Cale (ago-2026): $270.000 le llegan a Cale (bruta $330.000 − $60.000 que retiene Sara).',
     soatExpiry: '2026-05-02', tecnoExpiry: '2025-10-23',
   },
   {
     plate: 'BYK-745', alias: 'PROFE', brand: 'Renault', model: 'Symbol', year: 2004,
     color: 'Gris', currentKm: 133393, status: 'ACTIVE',
-    driverAlias: 'PROFE', weeklyRate: 255000, adminFee: 55000, paymentWeekday: 4,
+    driverAlias: 'PROFE', weeklyRate: 270000, adminFee: 60000, paymentWeekday: 4,
+    assignmentNote: 'Cuota confirmada por Cale (ago-2026): $270.000 le llegan a Cale (bruta $330.000 − $60.000 que retiene Sara).',
     soatExpiry: '2026-01-12', tecnoExpiry: '2025-08-07',
   },
   {
     plate: 'CVD-343', alias: 'RAUL', brand: 'Chevrolet', model: 'Aveo',
     color: 'Gris', currentKm: 197530, status: 'ACTIVE',
-    driverAlias: 'RAUL', weeklyRate: 270000, adminFee: 0, paymentWeekday: 7,
+    driverAlias: 'RAUL', weeklyRate: 270000, adminFee: 60000, paymentWeekday: 7,
+    assignmentNote: 'Cuota confirmada por Cale (ago-2026): $270.000 le llegan a Cale (bruta $330.000 − $60.000 que retiene Sara).',
   },
   {
     plate: 'BPN-190', alias: 'POLO', brand: 'Volkswagen', model: 'Polo',
@@ -161,7 +172,7 @@ async function main() {
         weeklyRate: v.weeklyRate,
         adminFee: v.adminFee ?? 0,
         paymentWeekday: v.paymentWeekday ?? null,
-        notes: 'Cuota PROVISIONAL — confirmar con el dueño.',
+        notes: v.assignmentNote ?? 'Cuota confirmada por Cale (ago-2026).',
       }
       if (existing) {
         await db.vehicleAssignment.update({
