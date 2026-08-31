@@ -6,14 +6,20 @@ import { signOut } from 'next-auth/react'
 import { cn } from '@/lib/utils'
 import {
   Car, LayoutDashboard, ArrowLeftRight, HandCoins, BellRing, FileText, FileSignature,
-  CalendarDays, LogOut, Menu, X, BarChart2, Wallet, Bell, Users,
+  CalendarDays, LogOut, Menu, X, BarChart2, Wallet, Bell, Users, ClipboardList,
 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 
-const NAV_ITEMS = [
+const NAV_ITEMS: {
+  href: string
+  label: string
+  icon: typeof Car
+  ownerOnly?: boolean
+}[] = [
   { href: '/',              label: 'Dashboard',       icon: LayoutDashboard },
   { href: '/vehicles',      label: 'Vehículos',       icon: Car },
+  { href: '/hoja-de-vida',  label: 'Hoja de vida',    icon: ClipboardList, ownerOnly: true },
   { href: '/pagos',         label: 'Pagos',           icon: HandCoins },
   { href: '/transactions',  label: 'Transacciones',   icon: ArrowLeftRight },
   { href: '/desfases',      label: 'Desfases',        icon: Wallet },
@@ -37,13 +43,15 @@ interface Props {
 interface NavLinksProps {
   pathname: string
   badges: Badges
+  userRole: string
   onNavigate: () => void
 }
 
-function NavLinks({ pathname, badges, onNavigate }: NavLinksProps) {
+function NavLinks({ pathname, badges, userRole, onNavigate }: NavLinksProps) {
+  const items = NAV_ITEMS.filter((i) => !i.ownerOnly || userRole === 'OWNER')
   return (
     <nav className="flex-1 space-y-1 px-2">
-      {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+      {items.map(({ href, label, icon: Icon }) => {
         const active = pathname === href || (href !== '/' && pathname.startsWith(href))
         const count = badges[href] ?? 0
         return (
@@ -112,7 +120,7 @@ export function Sidebar({ userName, userRole, badges = {} }: Props) {
           <span className="font-semibold text-sm">FlotaManager</span>
         </div>
         <div className="flex-1 py-3 overflow-y-auto">
-          <NavLinks pathname={pathname} badges={badges} onNavigate={() => setMobileOpen(false)} />
+          <NavLinks pathname={pathname} badges={badges} userRole={userRole} onNavigate={() => setMobileOpen(false)} />
         </div>
         <UserFooter userName={userName} userRole={userRole} />
       </aside>
@@ -150,7 +158,7 @@ export function Sidebar({ userName, userRole, badges = {} }: Props) {
               </Button>
             </div>
             <div className="flex-1 py-3">
-              <NavLinks pathname={pathname} badges={badges} onNavigate={() => setMobileOpen(false)} />
+              <NavLinks pathname={pathname} badges={badges} userRole={userRole} onNavigate={() => setMobileOpen(false)} />
             </div>
             <UserFooter userName={userName} userRole={userRole} />
           </aside>

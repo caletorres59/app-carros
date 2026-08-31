@@ -82,6 +82,7 @@ Acceso total de lectura y escritura. Además, exclusivo:
 - Configuración: cuotas, fees, alertas, umbrales
 - **Borrado definitivo** (hard delete) y restauración de registros con soft-delete
 - Ver el registro de auditoría
+- **Hoja de vida del vehículo** (§6.16): historial completo de taller + novedades por carro, con buscador
 
 ### 2.2 ADMIN (Sara)
 
@@ -123,6 +124,7 @@ Opera el día a día. Puede:
 | Todos los reportes | ✔ | operación/cartera | ✖ |
 | Gestión de usuarios | ✔ | ✖ | ✖ |
 | Configuración / auditoría / hard-delete | ✔ | ✖ | ✖ |
+| Hoja de vida del vehículo (§6.16) | ✔ | ✖ | ✖ |
 
 ---
 
@@ -635,7 +637,7 @@ Pantalla única + detalle:
 ### 6.6 Vehículos
 
 - Lista con estado (activo / taller / inactivo / vendido), alias, km, conductor actual.
-- Ficha: datos, conductor y cuota vigente, historial de asignaciones, km, documentos legales con vencimiento, historial de transacciones, historial de mantenimiento, novedades del vehículo.
+- Ficha: datos, conductor y cuota vigente, historial de asignaciones, km, documentos legales con vencimiento, últimas transacciones, novedades del vehículo. El **historial completo de taller** vive en la Hoja de vida (§6.16); la ficha enlaza a ella (solo OWNER).
 - Editar: estado, km, notas, fechas SOAT/tecno.
 - Enlaces a portales oficiales (RUNT, FASECOLDA, SIMIT).
 
@@ -738,6 +740,26 @@ Pantalla única + detalle:
 
 **Exportación:** cada reporte exportable a Excel y PDF (fase 7 / backlog).
 
+### 6.16 Hoja de vida del vehículo (solo OWNER)
+
+- Módulo dedicado (`/hoja-de-vida`), exclusivo del dueño. Sara (ADMIN) no lo ve
+  en el menú y la ruta le responde "no encontrado" (permiso `vehicleHistory:read`
+  en `lib/auth/policy.ts`; las páginas hacen `notFound()` si el rol no lo tiene,
+  mismo patrón que `vehicles/[plate]/edit`).
+- **Selector de carro** → línea de tiempo completa de ese vehículo, agrupada por año:
+  - **Taller / repuestos:** todos los `Maintenance` del carro — categoría, descripción,
+    fecha, taller (`vendorName`), kilometraje, costo, y link a la **factura** ligada
+    (`Document`) si existe. También el "próximo servicio" (km / fecha) si se registró.
+  - **Novedades mecánicas y accidentes:** las `Novedad` del carro con categoría
+    `MECANICO` o `ACCIDENTE`, con su estado y link al detalle.
+- **Buscador** de texto (insensible a acentos y mayúsculas, `normalizeText`): escribir
+  "batería" deja solo las entradas de batería; "llanta", solo llantas; etc. Busca en
+  categoría + descripción + taller.
+- **Chips por categoría** presentes en el carro, con conteo, para filtrar de un toque.
+- Cabecera con nº de intervenciones, gasto total de taller y fecha de la última.
+- **Solo lectura.** Las intervenciones se siguen creando desde *Nueva transacción →
+  Mantenimiento* (§6.5); este módulo solo consulta. Sin cambios de schema.
+
 ### 6.15 Notificaciones y tiempo real
 
 - **En pantalla:** dashboard del owner con auto-revalidación cada 15–20s (endpoint `/api/feed`). Suficiente para el volumen del negocio.
@@ -755,9 +777,9 @@ Pantalla única + detalle:
 
 Cada fase: objetivo, alcance, fuera de alcance, entregable, criterios de aceptación. Estimaciones en días de desarrollo efectivo.
 
-> **Estado a 30 ago 2026:** P0 · P1 · P2 · P3 · P4 · P5 · P6 · P7 ✅ completados y
-> verificados (rama `feat/v4-fundacion`, sin push). Falta: `git push` + PR +
-> deploy a Vercel. Detalle: ver `HANDOFF.md`.
+> **Estado a 31 ago 2026:** P0 · P1 · P2 · P3 · P4 · P5 · P6 · P7 · P8 ✅ completados
+> y verificados (rama `feat/v4-fundacion`, PR #1). Falta: deploy a Vercel.
+> Detalle: ver `HANDOFF.md`.
 
 ### P0 — Higiene y fundaciones · ½ día — ✅ HECHO
 
@@ -905,6 +927,22 @@ Cada fase: objetivo, alcance, fuera de alcance, entregable, criterios de aceptac
 
 **Entregable:** alertas automáticas legales y operativas.
 **Criterios de aceptación:** al cargar una fecha de SOAT a 20 días, el owner recibe email y ve la alerta en el dashboard.
+
+### P8 — Hoja de vida del vehículo · 1 día — ✅ HECHO (31-ago-2026)
+
+**Objetivo:** que el dueño vea de un golpe todo lo que se le ha hecho a un carro.
+**Alcance (§6.16):**
+- Ruta `/hoja-de-vida` (selector) + `/hoja-de-vida/[plate]` (línea de tiempo), solo OWNER.
+- Nueva acción RBAC `vehicleHistory:read` (primera acción solo-OWNER en `policy.ts`).
+- `lib/services/vehicle-history.ts`: fusiona `Maintenance` + `Novedad` (MECANICO/ACCIDENTE) por carro.
+- Buscador de texto (`normalizeText`) + chips por categoría, filtro en el cliente.
+- Enlace cruzado desde la ficha del vehículo (solo OWNER). Ítem de menú oculto para ADMIN.
+**Fuera de alcance:** crear/editar intervenciones desde el módulo (sigue en §6.5),
+gastos operativos, renovaciones SOAT/tecno, export Excel/PDF.
+**Entregable:** módulo de consulta del historial de taller por vehículo.
+**Criterios de aceptación:** como OWNER, abrir BCP-242 muestra sus mantenimientos y
+novedades mecánicas en orden; buscar "batería" deja solo esas entradas; como ADMIN
+el módulo no aparece y `/hoja-de-vida` da "no encontrado". Sin migración de base de datos.
 
 ### Backlog / Fase futura
 

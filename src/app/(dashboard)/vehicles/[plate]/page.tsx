@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   ArrowLeft, Plus, Pencil, ExternalLink, ArrowDownCircle, ArrowUpCircle,
-  Wrench, Scale, AlertTriangle, CheckCircle2, FileText,
+  Wrench, Scale, AlertTriangle, CheckCircle2, FileText, ClipboardList,
 } from 'lucide-react'
 import Link from 'next/link'
 import type { TxKind } from '@prisma/client'
@@ -27,7 +27,8 @@ interface Props {
 }
 
 export default async function VehicleDetailPage({ params }: Props) {
-  await auth()
+  const session = await auth()
+  const isOwner = session?.user?.role === 'OWNER'
   const { plate } = await params
   const vehicle = await getVehicleByPlate(plate)
   if (!vehicle) notFound()
@@ -63,6 +64,13 @@ export default async function VehicleDetailPage({ params }: Props) {
           )}
         </div>
         <div className="flex gap-2">
+          {isOwner && (
+            <Link href={`/hoja-de-vida/${vehicle.plate}`}>
+              <Button size="sm" variant="outline" className="gap-1.5">
+                <ClipboardList className="h-3.5 w-3.5" /> Hoja de vida
+              </Button>
+            </Link>
+          )}
           <Link href={`/vehicles/${vehicle.plate}/edit`}>
             <Button size="sm" variant="outline" className="gap-1.5">
               <Pencil className="h-3.5 w-3.5" /> Editar

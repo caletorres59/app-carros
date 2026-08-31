@@ -57,6 +57,15 @@ export function parseDateFromSheet(value: string): string {
   return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
 }
 
+// Normaliza texto para búsqueda: minúsculas y sin tildes.
+// "Batería" → "bateria". Útil para filtros insensibles a acentos/mayúsculas.
+export function normalizeText(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+}
+
 // Días hasta una fecha (para alertas de vencimiento)
 export function daysUntil(date: string | Date): number {
   const target = new Date(date)

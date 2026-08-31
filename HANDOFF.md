@@ -1,10 +1,27 @@
 # HANDOFF — FlotaManager
 
-**Última sesión: 30 ago 2026** · rama `feat/v4-fundacion` · Claude Code
+**Última sesión: 31 ago 2026** · rama `feat/v4-fundacion` · Claude Code
 
-Estado: **P0 · P1 · P2 · P3 · P4 · P5 · P6 · P7 hechos** (+ imports WhatsApp y Desfases).
-Falta **`git push` + PR + deploy a Vercel**. Commits en la rama, **sin push todavía**.
-`build` · `lint` · `tsc` verdes.
+Estado: **P0 · P1 · P2 · P3 · P4 · P5 · P6 · P7 · P8 hechos** (+ imports WhatsApp y Desfases).
+Falta **el deploy a Vercel** (PR #1 abierto). `build` · `lint` · `tsc` verdes.
+
+## 🚗 P8 — Hoja de vida del vehículo (HECHO, 31-ago) — solo OWNER
+
+- Ruta `/hoja-de-vida` (grilla de carros) + `/hoja-de-vida/[plate]` (línea de tiempo).
+  **Exclusivo del dueño**: nueva acción RBAC `vehicleHistory:read` en
+  `src/lib/auth/policy.ts` (primer permiso solo-OWNER; ver set `OWNER_ONLY`).
+  Las páginas hacen `notFound()` si el rol no lo tiene (patrón de
+  `vehicles/[plate]/edit`); el ítem del menú no aparece para ADMIN (`ownerOnly`
+  en `Sidebar.tsx`).
+- `src/lib/services/vehicle-history.ts` → `getVehicleHistory(plate)`: fusiona
+  `Maintenance` (con la factura ligada vía `transaction.documentLinks`) + `Novedad`
+  de categoría `MECANICO`/`ACCIDENTE`, ordenado por fecha desc. **Sin cambios de schema.**
+- `src/components/vehicle-history/VehicleHistoryTimeline.tsx` (`'use client'`):
+  buscador de texto (`normalizeText` nuevo en `lib/utils.ts`, insensible a acentos)
+  + chips por categoría con conteo; filtro 100% en el cliente (volumen chico).
+- Enlace "Hoja de vida" en la ficha del vehículo, solo si `session.user.role === 'OWNER'`.
+- **Solo lectura**: las intervenciones se siguen creando en *Nueva transacción →
+  Mantenimiento*. Ver SPEC §6.16 / P8.
 
 ## 🔔 P7 — Alertas legales + Notificaciones (HECHO, 30-ago)
 
