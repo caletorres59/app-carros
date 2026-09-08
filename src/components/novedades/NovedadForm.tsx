@@ -40,6 +40,7 @@ export function NovedadForm({ vehicles }: Props) {
     setError('')
     if (!vehicleId) return setError('Elegí el vehículo')
     if (description.trim().length < 5) return setError('Contá qué pasó')
+    if (files.length === 0) return setError('Agregá al menos una foto de la novedad')
 
     setLoading(true)
     try {
@@ -117,8 +118,11 @@ export function NovedadForm({ vehicles }: Props) {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="photos">Fotos (hasta 4)</Label>
+        <Label htmlFor="photos">Fotos (1 a 4) · obligatorio</Label>
         <Input id="photos" type="file" accept="image/*" multiple capture="environment" onChange={(e) => addFiles(e.target.files)} disabled={files.length >= 4} />
+        {files.length === 0 && (
+          <p className="text-xs text-muted-foreground">Agregá al menos una foto de la novedad.</p>
+        )}
         {files.length > 0 && (
           <ul className="text-xs text-muted-foreground space-y-1 pt-1">
             {files.map((f, i) => (

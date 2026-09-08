@@ -9,7 +9,7 @@ export const createNovedadSchema = z.object({
   description: z.string().trim().min(5, 'Contá qué pasó (mínimo 5 caracteres)').max(2000),
   location: z.string().trim().max(200).nullish(),
   occurredAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida'),
-  photoKeys: z.array(z.string()).max(4, 'Máximo 4 fotos').default([]),
+  photoKeys: z.array(z.string()).min(1, 'Agregá al menos una foto').max(4, 'Máximo 4 fotos'),
 })
 
 export const updateNovedadStatusSchema = z.object({
