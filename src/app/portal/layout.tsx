@@ -2,6 +2,7 @@ import { auth, signOut } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { Car, LogOut } from 'lucide-react'
+import { PortalNav } from '@/components/portal/PortalNav'
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const session = await auth()
@@ -28,6 +29,7 @@ export default async function PortalLayout({ children }: { children: React.React
           </button>
         </form>
       </header>
+      <PortalNav />
       <main className="flex-1 w-full max-w-md mx-auto px-4 py-6">{children}</main>
     </div>
   )

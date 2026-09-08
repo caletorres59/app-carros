@@ -1,17 +1,19 @@
 import { db } from '@/lib/db'
+import type { Role } from '@prisma/client'
 import { getDesfases } from '@/lib/services/desfases'
 import { getCarteraSemanal } from '@/lib/services/payments'
 import { countOpenNovedades } from '@/lib/services/novedades'
+import { countPendingApprovals } from '@/lib/services/approvals'
 import { daysUntil } from '@/domain/date'
 
 export interface DashboardAlert {
-  tipo: 'soat' | 'factura' | 'contrato' | 'mora'
+  tipo: 'soat' | 'factura' | 'contrato' | 'mora' | 'aprobacion'
   texto: string
   href: string
 }
 
 /** Métricas del dashboard para OWNER/ADMIN. */
-export async function getDashboard(userId?: string) {
+export async function getDashboard(userId?: string, role?: Role) {
   const now = new Date()
   const y = now.getUTCFullYear()
   const mo = now.getUTCMonth()
@@ -136,6 +138,16 @@ export async function getDashboard(userId?: string) {
       texto: `${contratosSinDoc} contrato${contratosSinDoc === 1 ? '' : 's'} activo sin documento`,
       href: '/contratos',
     })
+  }
+  if (role === 'OWNER') {
+    const pendientes = await countPendingApprovals()
+    if (pendientes > 0) {
+      alertas.push({
+        tipo: 'aprobacion',
+        texto: `${pendientes} descuento${pendientes === 1 ? '' : 's'} a la cuota esperando tu aprobación`,
+        href: '/aprobaciones',
+      })
+    }
   }
 
   return {

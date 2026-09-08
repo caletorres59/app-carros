@@ -45,6 +45,10 @@ interface GenerateOpts {
    *  semana en curso. NO backfillear todo el histórico: la cartera cuenta solo lo
    *  que hay registrado (decisión de Cale). */
   weeksBack?: number
+  /** Genera desde la semana del último pago de cada asignación (fallback:
+   *  startDate). Así la deuda se acumula sola semana a semana desde que el
+   *  conductor dejó de pagar. Úsalo en el cron y en el semáforo de cuota. */
+  fromLastPayment?: boolean
   dryRun?: boolean
 }
 
@@ -66,7 +70,16 @@ export async function generateWeeklyCharges(
   let existing = 0
 
   for (const a of assignments) {
-    const firstMonday = Math.max(isoWeekStart(a.startDate).getTime(), windowStart)
+    let anchor = windowStart
+    if (opts.fromLastPayment) {
+      const lastPay = await client.transaction.findFirst({
+        where: { assignmentId: a.id, kind: 'PAYMENT', deletedAt: null },
+        orderBy: { date: 'desc' },
+        select: { date: true },
+      })
+      anchor = isoWeekStart(lastPay?.date ?? a.startDate).getTime()
+    }
+    const firstMonday = Math.max(isoWeekStart(a.startDate).getTime(), anchor)
     const weekStarts: Date[] = []
     for (let t = firstMonday, i = 0; t <= lastMonday && i < MAX_WEEKS; t += WEEK_MS, i++) {
       weekStarts.push(new Date(t))
@@ -115,7 +128,14 @@ export async function addChargeAdjustment(
   if (!wc) throw AppError.notFound('La cuota semanal no existe')
 
   await db.chargeAdjustment.create({
-    data: { weeklyChargeId, amount: input.amount, reason: input.reason, createdById: actorId },
+    data: {
+      weeklyChargeId,
+      amount: input.amount,
+      reason: input.reason,
+      kind: input.kind ?? 'MANUAL',
+      transactionId: input.transactionId ?? null,
+      createdById: actorId,
+    },
   })
   await recalcWeeklyCharge(weeklyChargeId)
 

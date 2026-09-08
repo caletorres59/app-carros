@@ -35,6 +35,7 @@ type VehicleSeed = {
   adminFee?: number
   assignmentNote?: string
   paymentWeekday?: number // 1=lun … 7=dom
+  driverEnded?: string // ISO: el conductor dejó el carro en esta fecha → asignación cerrada, sin cuota activa
   // Documentos legales conocidos (provisionales)
   soatExpiry?: string
   tecnoExpiry?: string
@@ -44,21 +45,21 @@ const VEHICLES: VehicleSeed[] = [
   {
     plate: 'BCP-242', alias: 'VINOTINTO', brand: 'Renault', model: 'Symbol', year: 2004,
     color: 'Vinotinto', currentKm: 217463, status: 'ACTIVE',
-    driverAlias: 'VINOTINTO', weeklyRate: 240000, adminFee: 0, paymentWeekday: 1,
+    driverAlias: 'VINOTINTO', weeklyRate: 240000, adminFee: 0, paymentWeekday: 6,
     assignmentNote: 'Sociedad 50/50 con Flac/Lucas (Bogotá). Cuota $240.000/semana; todo gasto se divide por mitad. (El histórico $300k hasta 2026-03-14 lo arma import-whatsapp-bcp242.ts.)',
     soatExpiry: '2026-06-22', tecnoExpiry: '2027-04-24',
   },
   {
     plate: 'BOV-856', alias: 'AZUL', brand: 'Renault', model: 'Symbol', year: 2018,
     color: 'Azul', status: 'ACTIVE',
-    driverAlias: 'AZUL', weeklyRate: 270000, adminFee: 60000, paymentWeekday: 4,
+    driverAlias: 'AZUL', weeklyRate: 270000, adminFee: 60000, paymentWeekday: 5,
     assignmentNote: 'Cuota confirmada por Cale (ago-2026): $270.000 le llegan a Cale (bruta $330.000 − $60.000 que retiene Sara).',
     soatExpiry: '2026-05-04', tecnoExpiry: '2026-10-10',
   },
   {
     plate: 'BYK-745', alias: 'PROFE', brand: 'Renault', model: 'Symbol', year: 2004,
     color: 'Gris', currentKm: 133393, status: 'ACTIVE',
-    driverAlias: 'PROFE', weeklyRate: 270000, adminFee: 60000, paymentWeekday: 4,
+    driverAlias: 'PROFE', weeklyRate: 270000, adminFee: 60000, paymentWeekday: 3,
     assignmentNote: 'Cuota confirmada por Cale (ago-2026): $270.000 le llegan a Cale (subió de $255.000; bruta $330.000 − $60.000 que retiene Sara).',
     soatExpiry: '2027-01-12', tecnoExpiry: '2026-09-05',
   },
@@ -66,6 +67,7 @@ const VEHICLES: VehicleSeed[] = [
     plate: 'CVD-343', alias: 'RAUL', brand: 'Chevrolet', model: 'Aveo',
     color: 'Gris', currentKm: 197530, status: 'ACTIVE',
     driverAlias: 'RAUL', weeklyRate: 270000, adminFee: 60000, paymentWeekday: 7,
+    driverEnded: '2026-08-16', // Raúl dejó el Aveo (~fecha de su último pago); el carro quedó quieto sin conductor
     assignmentNote: 'Cuota confirmada por Cale (ago-2026): $270.000 le llegan a Cale (bruta $330.000 − $60.000 que retiene Sara).',
     soatExpiry: '2026-08-14', tecnoExpiry: '2026-10-03',
   },
@@ -105,7 +107,6 @@ async function main() {
   console.log(`  ✓ ADMIN  ${adminEmail}`)
 
   // ── Vehículos, conductores, asignaciones ──────────────────────
-  const driverTempPassword = 'flota2026'
   for (const v of VEHICLES) {
     const vehicle = await db.vehicle.upsert({
       where: { plate: v.plate },
@@ -149,19 +150,23 @@ async function main() {
         })
       }
 
-      // Cuenta de acceso del conductor (rol DRIVER)
+      // Cuenta de acceso del conductor (rol DRIVER). El conductor entra solo con
+      // la placa de su carro (ver auth.ts, provider 'driver-plate') — no usa
+      // email/contraseña, así que passwordHash queda sin uso, solo relleno
+      // para satisfacer el esquema.
+      const driverActive = v.status === 'ACTIVE' && !v.driverEnded
       const driverEmail = `${v.driverAlias.toLowerCase()}@flota.local`
       await db.user.upsert({
         where: { email: driverEmail },
-        update: { driverId: driver.id, isActive: v.status === 'ACTIVE' },
+        update: { driverId: driver.id, isActive: driverActive },
         create: {
           email: driverEmail,
           name: `${firstName} ${lastName}`,
           role: 'DRIVER',
           driverId: driver.id,
-          isActive: v.status === 'ACTIVE',
-          mustChangePassword: true,
-          passwordHash: await bcrypt.hash(driverTempPassword, 10),
+          isActive: driverActive,
+          mustChangePassword: false,
+          passwordHash: await bcrypt.hash(crypto.randomUUID(), 10),
         },
       })
 
@@ -169,6 +174,27 @@ async function main() {
       const existing = await db.vehicleAssignment.findFirst({
         where: { vehicleId: vehicle.id, isCurrent: true },
       })
+
+      // El conductor dejó el carro → cerrar la asignación, sin cuota activa.
+      if (v.driverEnded) {
+        const lastPay = await db.transaction.findFirst({
+          where: { vehicleId: vehicle.id, kind: 'PAYMENT', deletedAt: null },
+          orderBy: { date: 'desc' },
+          select: { date: true },
+        })
+        const [ey, em, ed] = v.driverEnded.split('-').map(Number)
+        const endDate = lastPay?.date ?? calendarDate(ey, em, ed)
+        if (existing) {
+          await db.vehicleAssignment.update({
+            where: { id: existing.id },
+            data: { isCurrent: false, endDate, paymentWeekday: v.paymentWeekday ?? null },
+          })
+        }
+        await db.driver.update({ where: { id: driver.id }, data: { status: 'INACTIVE' } })
+        console.log(`      ${v.driverAlias} dejó ${v.plate} — asignación cerrada (${endDate.toISOString().slice(0, 10)})`)
+        continue
+      }
+
       const assignmentData = {
         weeklyRate: v.weeklyRate,
         adminFee: v.adminFee ?? 0,
@@ -195,7 +221,7 @@ async function main() {
     }
   }
 
-  console.log(`\n  Contraseña temporal de los conductores: "${driverTempPassword}" (deben cambiarla al entrar)`)
+  console.log('\n  Los conductores entran con la placa de su carro, sin contraseña.')
   console.log('\n✅ Seed completado.')
   void owner
 }

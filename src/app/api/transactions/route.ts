@@ -26,7 +26,11 @@ export async function POST(req: NextRequest) {
   try {
     const session = await requireCan('transactions:write')
     const input = createTransactionSchema.parse(await readJson(req))
-    const tx = await createTransaction({ ...input, createdById: session.user.id })
+    const tx = await createTransaction({
+      ...input,
+      createdById: session.user.id,
+      createdByRole: session.user.role,
+    })
     return NextResponse.json(tx, { status: 201 })
   } catch (e) {
     return apiError(e)

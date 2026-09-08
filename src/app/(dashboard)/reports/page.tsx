@@ -5,12 +5,13 @@ import { MonthlyBarChart, VehicleBreakdown, ExpenseAlert } from '@/components/re
 import { Card, CardContent } from '@/components/ui/card'
 import Link from 'next/link'
 import {
-  ChevronLeft, ChevronRight, Wallet, Wrench, Bell, ShieldCheck, CalendarDays, Users, BarChart2,
+  ChevronLeft, ChevronRight, Wallet, Wrench, Bell, ShieldCheck, CalendarDays, Users, BarChart2, CalendarRange,
 } from 'lucide-react'
 
 const CATEGORIAS = [
   { href: '/reports/global', label: 'Global', desc: 'Rentabilidad por carro, mejor/peor', icon: BarChart2 },
   { href: '/reports/cartera', label: 'Cartera y cobro', desc: 'Aging, cumplimiento por conductor', icon: Wallet },
+  { href: '/reports/semanas', label: 'Semana a semana', desc: 'Cuota cobrada/debida por carro, cada semana', icon: CalendarRange },
   { href: '/reports/mantenimiento', label: 'Mantenimiento', desc: 'Gasto por carro y categoría, próximos', icon: Wrench },
   { href: '/reports/novedades', label: 'Novedades', desc: 'Tiempos de resolución, tendencia', icon: Bell },
   { href: '/reports/legal', label: 'Legal', desc: 'SOAT, tecno y contratos', icon: ShieldCheck },

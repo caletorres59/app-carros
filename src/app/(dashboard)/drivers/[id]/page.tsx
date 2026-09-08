@@ -21,11 +21,6 @@ export default async function DriverDetailPage({ params }: Props) {
 
   const current = driver.assignments.find((a) => a.isCurrent)
   const activeContract = driver.contracts.find((c) => c.status === 'ACTIVE') ?? driver.contracts[0] ?? null
-  const suggestedEmail = `${driver.firstName}.${driver.lastName}`
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z.]/g, '') + '@flota.local'
 
   return (
     <div className="p-4 md:p-8 max-w-2xl mx-auto space-y-6">
@@ -66,15 +61,14 @@ export default async function DriverDetailPage({ params }: Props) {
               <CheckCircle2 className="h-4 w-4" /> Tiene cuenta
             </p>
             <p className="text-muted-foreground">
-              Email: <span className="font-mono">{driver.user.email}</span>
+              Entra con la placa{current ? <span className="font-mono font-semibold"> {current.vehicle.plate}</span> : ' de su carro'}
             </p>
             <p className="text-muted-foreground">
               {driver.user.lastLoginAt ? `Último ingreso: ${formatDate(driver.user.lastLoginAt)}` : 'Nunca ha ingresado'}
-              {driver.user.mustChangePassword ? ' · pendiente de cambiar contraseña' : ''}
             </p>
           </div>
         ) : (
-          <CreateAccessForm driverId={driver.id} suggestedEmail={suggestedEmail} />
+          <CreateAccessForm driverId={driver.id} plate={current?.vehicle.plate ?? null} />
         )}
       </section>
 

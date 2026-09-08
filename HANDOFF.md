@@ -1,9 +1,48 @@
 # HANDOFF — FlotaManager
 
-**Última sesión: 31 ago 2026** · rama `feat/v4-fundacion` · Claude Code
+**Última sesión: 7 sep 2026** · rama `feat/v4-fundacion` · Claude Code
 
-Estado: **P0 · P1 · P2 · P3 · P4 · P5 · P6 · P7 · P8 hechos** (+ imports WhatsApp y Desfases).
+Estado: **P0 · P1 · P2 · P3 · P4 · P5 · P6 · P7 · P8 · P9 hechos** (+ imports WhatsApp y Desfases).
 Falta **el deploy a Vercel** (PR #1 abierto). `build` · `lint` · `tsc` verdes.
+
+## 📊 P9 — Semáforo de cuota semana a semana + aprobación de descuentos (HECHO, 7-sep)
+
+- **Migración `aprobaciones_y_origen_ajustes`** (ya aplicada a la BD de Supabase
+  compartida; prod la hereda, el build no corre migraciones):
+  - `Transaction.approvalStatus` (`APPROVED` default | `PENDING` | `REJECTED`) +
+    `approvedById` / `approvedAt` / `rejectionReason`.
+  - `ChargeAdjustment.kind` (`DIA_NO_TRABAJADO | GASTO | MANTENIMIENTO | MANUAL`) +
+    `transactionId` (FK). Reemplazan el hack de `[tx:<id>]` en el texto.
+- **`src/lib/services/cuota-status.ts` reescrito**: `getCuotaStatus` devuelve **todas**
+  las semanas desde el ancla (último pago), cada una con `descuentos[]` (concepto +
+  monto), `descuentoPendiente` (transacciones sin aprobar), `pagado`, `saldo`,
+  `estadoSemana`. Deuda = semanas pasadas completas + semana en curso `saldo×min(d,7)/7`.
+  Expone `semanas`, `numeroSemanaActual`, `diaPagoLabel`, `descuentoPendienteTotal`.
+- **Flujo de aprobación** (`src/lib/services/approvals.ts`): si la ADMIN registra un
+  gasto/mantenimiento con "descontar de la cuota" → `PENDING`, sin `ChargeAdjustment`,
+  aviso al OWNER. `decideApproval(txId, 'approve'|'reject', actorId, reason?)`:
+  aprobar crea el ajuste en la `WeeklyCharge` de la semana del gasto; rechazar deja la
+  tx en el libro sin tocar la cuota. Si el que registra es OWNER, entra directo.
+  - `POST /api/transactions/[id]/approval` · acciones RBAC `approvals:read` (OWNER+ADMIN)
+    y `approvals:decide` (solo OWNER, en `OWNER_ONLY`).
+  - `/aprobaciones` (`src/components/aprobaciones/ApprovalList.tsx`): factura con URL
+    firmada + botones Aprobar/Rechazar (solo OWNER). Badge en el sidebar + alerta en
+    el dashboard (`getDashboard(userId, role)` → alerta `tipo:'aprobacion'`).
+- **`createTransaction` ahora recibe `createdByRole`** (ajustado el único caller,
+  `src/app/api/transactions/route.ts`).
+- **UI**: `src/components/pagos/HistorialCuotas.tsx` (compartido, `modo: 'bruto'|'neto'`),
+  `CuotaSemaforo` rediseñado (encabezado semana actual + día de pago + tira L-M-M-J-V-S-D),
+  `CarteraTable` (chip "en descuentos por aprobar" + historial), `ReporteSemanalTable`
+  y el CSV muestran los descuentos por celda.
+- **`worked-days.ts`**: el descuento por días no trabajados ahora lleva
+  `kind: 'DIA_NO_TRABAJADO'`; la idempotencia y `getOperationReport` filtran por `kind`.
+- **Script** `npm run backfill:ajustes` (llena `kind`/`transactionId` de ajustes viejos;
+  la BD tenía 0 ajustes, no hizo falta correrlo). `npm run charges:generate --
+  --from-last-payment` corrido (3 semanas nuevas).
+- Verificado con smoke-test de servicios (13 asserts ✅): PENDING sin tocar cartera →
+  aprobar baja la cuota y deja el `Maintenance` en la hoja de vida → rechazar no toca
+  nada → OWNER directo aplica. Datos de prueba borrados.
+- **Pendiente P10:** rol `MECANICO` + hojas de vida de toda la flota. Ver SPEC §6.17/§6.18/P9.
 
 ## 🚗 P8 — Hoja de vida del vehículo (HECHO, 31-ago) — solo OWNER
 

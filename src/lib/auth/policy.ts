@@ -38,6 +38,8 @@ export type Action =
   | 'contracts:read'
   | 'contracts:manage'
   | 'vehicleHistory:read'
+  | 'approvals:read'
+  | 'approvals:decide'
 
 const OWNER_ADMIN: Action[] = [
   'transactions:read',
@@ -60,11 +62,12 @@ const OWNER_ADMIN: Action[] = [
   'documents:write',
   'contracts:read',
   'contracts:manage',
+  'approvals:read',
 ]
 
 // Acciones exclusivas del dueño (Carlos). Sara (ADMIN) NO las tiene.
 // Patrón para futuras acciones solo-OWNER: agregarlas acá.
-const OWNER_ONLY: Action[] = ['vehicleHistory:read']
+const OWNER_ONLY: Action[] = ['vehicleHistory:read', 'approvals:decide']
 
 const PERMISSIONS: Record<Role, Set<Action>> = {
   OWNER: new Set([...OWNER_ADMIN, ...OWNER_ONLY]),

@@ -1,6 +1,7 @@
 import { db } from '@/lib/db'
 import { daysUntil } from '@/domain/date'
 import { getCarteraSemanal } from '@/lib/services/payments'
+import { generateWeeklyCharges } from '@/lib/services/charges'
 import { notifyOwnerAdminOnce } from '@/lib/notify'
 import { VEHICLE_DOC_KIND_LABEL } from '@/domain/labels'
 
@@ -76,8 +77,11 @@ async function sweepOverdue(): Promise<number> {
   return created
 }
 
-/** Corre el barrido completo. Devuelve cuántos avisos NUEVOS se crearon. */
+/** Corre el barrido completo. Devuelve cuántos avisos NUEVOS se crearon.
+ *  Antes de barrer, genera las WeeklyCharge que falten desde el último pago de
+ *  cada asignación vigente (así la deuda se acumula sola día a día). */
 export async function runAlertSweep(): Promise<AlertSweepResult> {
+  await generateWeeklyCharges({ fromLastPayment: true }).catch(() => undefined)
   const [docExpiring, overdue] = await Promise.all([sweepDocExpiring(), sweepOverdue()])
   return { docExpiring, overdue, total: docExpiring + overdue }
 }

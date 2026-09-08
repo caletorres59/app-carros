@@ -131,17 +131,17 @@ export async function applyWeekAdjustment(vehicleId: string, weekStartIso: strin
 
   const wc = await db.weeklyCharge.findUnique({
     where: { assignmentId_weekStart: { assignmentId: assignment.id, weekStart } },
-    include: { adjustments: { select: { reason: true } } },
+    include: { adjustments: { select: { kind: true } } },
   })
   if (!wc) throw AppError.validation('Esa semana todavía no tiene cuota generada')
-  if (wc.adjustments.some((a) => a.reason.includes(AJUSTE_TAG))) {
+  if (wc.adjustments.some((a) => a.kind === 'DIA_NO_TRABAJADO')) {
     throw AppError.conflict('Esa semana ya tiene el descuento por días no trabajados')
   }
 
   const monto = -Math.round((assignment.weeklyRate / 6) * dias)
   await addChargeAdjustment(
     wc.id,
-    { amount: monto, reason: `${dias} ${AJUSTE_TAG} (semana del ${toCalendarISO(weekStart)})` },
+    { amount: monto, reason: `${dias} ${AJUSTE_TAG} (semana del ${toCalendarISO(weekStart)})`, kind: 'DIA_NO_TRABAJADO' },
     actorId,
   )
   return { dias, monto }
@@ -174,7 +174,7 @@ export async function getOperationReport(months = 6): Promise<OperationRow[]> {
         select: {
           weeklyCharges: {
             where: { weekStart: { gte: from } },
-            select: { adjustments: { select: { amount: true, reason: true } } },
+            select: { adjustments: { select: { amount: true, kind: true } } },
           },
         },
       },
@@ -192,7 +192,7 @@ export async function getOperationReport(months = 6): Promise<OperationRow[]> {
       const ajustes = v.assignments
         .flatMap((a) => a.weeklyCharges)
         .flatMap((c) => c.adjustments)
-        .filter((a) => a.reason.includes(AJUSTE_TAG))
+        .filter((a) => a.kind === 'DIA_NO_TRABAJADO')
         .reduce((s, a) => s + a.amount, 0)
       return {
         plate: v.plate,

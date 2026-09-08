@@ -18,7 +18,7 @@ export default async function DashboardPage() {
   const firstName = session?.user?.name?.split(' ')[0]
 
   const [d, feed] = await Promise.all([
-    getDashboard(session?.user?.id),
+    getDashboard(session?.user?.id, session?.user?.role),
     getFeed(30),
   ])
 

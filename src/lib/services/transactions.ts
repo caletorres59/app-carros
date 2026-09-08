@@ -1,8 +1,10 @@
 import { db } from '@/lib/db'
-import type { TxKind, TxDirection } from '@prisma/client'
+import type { TxKind, TxDirection, Role } from '@prisma/client'
 import { parseCalendarDate, isoWeekStart } from '@/domain/date'
 import { writeAudit } from '@/lib/audit'
-import { recalcWeeklyCharge } from '@/lib/services/charges'
+import { recalcWeeklyCharge, addChargeAdjustment } from '@/lib/services/charges'
+import { formatCurrency } from '@/lib/utils'
+import { notifyAprobacionPendiente } from '@/lib/notify'
 import type { CreateTransactionInput } from '@/lib/validators/transactions'
 
 export { recalcWeeklyCharge }
@@ -52,12 +54,18 @@ export async function listTransactions(params: ListParams = {}) {
 
 /** Crea una transacción resolviendo conductor, asignación, cuota semanal y dirección.
  *  El input ya viene validado por `createTransactionSchema`. */
-export async function createTransaction(input: CreateTransactionInput & { createdById: string }) {
+export async function createTransaction(
+  input: CreateTransactionInput & { createdById: string; createdByRole: Role },
+) {
   const date = parseCalendarDate(input.date)
   const direction = DIRECTION[input.kind]
   const category = input.category ?? null
   const notes = input.notes ?? null
   const odometerKm = input.km ?? null
+
+  // Un descuento a la cuota que pide la ADMIN necesita el visto bueno del dueño.
+  const descuentaCuota = !!input.deductFromCuota && (input.kind === 'EXPENSE' || input.kind === 'MAINTENANCE')
+  const necesitaAprobacion = descuentaCuota && input.createdByRole === 'ADMIN'
 
   const assignment =
     input.kind === 'PAYMENT'
@@ -99,6 +107,7 @@ export async function createTransaction(input: CreateTransactionInput & { create
       odometerKm,
       notes,
       source: 'manual',
+      approvalStatus: necesitaAprobacion ? 'PENDING' : 'APPROVED',
       createdById: input.createdById,
     },
     include: { vehicle: { select: { plate: true, alias: true } } },
@@ -139,6 +148,48 @@ export async function createTransaction(input: CreateTransactionInput & { create
   }
 
   if (weeklyChargeId) await recalcWeeklyCharge(weeklyChargeId)
+
+  if (descuentaCuota) {
+    const gastoAssignment = await db.vehicleAssignment.findFirst({
+      where: { vehicleId: input.vehicleId, isCurrent: true },
+    })
+    if (!gastoAssignment) throw new Error('El vehículo no tiene asignación vigente — no se puede descontar de la cuota')
+
+    if (necesitaAprobacion) {
+      // Queda a la espera del dueño: el ChargeAdjustment se crea al aprobar.
+      await notifyAprobacionPendiente({
+        id: tx.id,
+        vehicleId: tx.vehicleId,
+        plate: tx.vehicle.plate,
+        amount: tx.amount,
+        category: category ?? (input.kind === 'MAINTENANCE' ? 'Mantenimiento' : 'Gasto'),
+      })
+    } else {
+      const weekStart = isoWeekStart(date)
+      const wc = await db.weeklyCharge.upsert({
+        where: { assignmentId_weekStart: { assignmentId: gastoAssignment.id, weekStart } },
+        update: {},
+        create: {
+          assignmentId: gastoAssignment.id,
+          vehicleId: input.vehicleId,
+          driverId: gastoAssignment.driverId,
+          weekStart,
+          baseAmount: gastoAssignment.weeklyRate,
+          amountDue: gastoAssignment.weeklyRate,
+        },
+      })
+      await addChargeAdjustment(
+        wc.id,
+        {
+          amount: -input.amount,
+          reason: `${category ?? (input.kind === 'MAINTENANCE' ? 'Mantenimiento' : 'Gasto')}: ${formatCurrency(input.amount)}`,
+          kind: input.kind === 'MAINTENANCE' ? 'MANTENIMIENTO' : 'GASTO',
+          transactionId: tx.id,
+        },
+        input.createdById,
+      )
+    }
+  }
 
   await writeAudit({
     actorId: input.createdById,

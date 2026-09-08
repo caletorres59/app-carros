@@ -101,6 +101,78 @@ export async function notifyPaymentOverdue(o: OverdueLike): Promise<void> {
   })
 }
 
+// ─────────────────────────── Aprobación de descuentos ───────────────────────────
+
+interface AprobacionLike {
+  id: string
+  vehicleId: string
+  plate: string
+  amount: number
+  category: string
+}
+
+/** La admin registró un descuento a la cuota — avisar al dueño que hay que aprobarlo. */
+export async function notifyAprobacionPendiente(tx: AprobacionLike): Promise<void> {
+  const recipients = await db.user.findMany({
+    where: { role: 'OWNER', isActive: true },
+    select: { id: true },
+  })
+  if (recipients.length === 0) return
+  await db.notification.createMany({
+    data: recipients.map((r) => ({
+      recipientId: r.id,
+      channel: 'inapp',
+      type: 'aprobacion.pendiente',
+      payload: {
+        transactionId: tx.id,
+        vehicleId: tx.vehicleId,
+        title: `${tx.plate} · ${tx.category} · ${formatCurrency(tx.amount)} espera tu aprobación`,
+        href: '/aprobaciones',
+      },
+      status: 'pending',
+    })),
+  })
+  await sendExternalAviso({
+    type: 'aprobacion.pendiente',
+    title: `${tx.plate} · ${tx.category} · ${formatCurrency(tx.amount)} espera tu aprobación`,
+    href: '/aprobaciones',
+  })
+  await writeAudit({
+    action: 'notify.aprobacion_pendiente',
+    entity: 'Transaction',
+    entityId: tx.id,
+    after: { channel: 'inapp', plate: tx.plate, amount: tx.amount },
+  })
+}
+
+/** El dueño resolvió la solicitud — avisar a quien la registró. */
+export async function notifyAprobacionResuelta(
+  tx: AprobacionLike & { createdById: string | null },
+  resultado: 'aprobada' | 'rechazada',
+): Promise<void> {
+  if (!tx.createdById) return
+  await db.notification.create({
+    data: {
+      recipientId: tx.createdById,
+      channel: 'inapp',
+      type: 'aprobacion.resuelta',
+      payload: {
+        transactionId: tx.id,
+        vehicleId: tx.vehicleId,
+        title: `Descuento ${tx.plate} · ${formatCurrency(tx.amount)}: ${resultado}`,
+        href: '/pagos',
+      },
+      status: 'pending',
+    },
+  })
+  await writeAudit({
+    action: 'notify.aprobacion_resuelta',
+    entity: 'Transaction',
+    entityId: tx.id,
+    after: { channel: 'inapp', resultado },
+  })
+}
+
 // ─────────────────────────── Avisos idempotentes (barrido de alertas) ───────────────────────────
 
 interface AvisoOnce {

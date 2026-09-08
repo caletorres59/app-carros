@@ -66,6 +66,15 @@ export function normalizeText(value: string): string {
     .replace(/\p{Diacritic}/gu, '')
 }
 
+// Normaliza una placa para comparar/buscar: sin espacios ni guiones, mayúsculas,
+// reinsertando el guión estándar (3 letras + 3 números) si aplica.
+// "bov 856" / "bov856" / "BOV-856" → "BOV-856"
+export function normalizePlate(value: string): string {
+  const clean = value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  if (/^[A-Z]{3}\d{3}$/.test(clean)) return `${clean.slice(0, 3)}-${clean.slice(3)}`
+  return clean
+}
+
 // Días hasta una fecha (para alertas de vencimiento)
 export function daysUntil(date: string | Date): number {
   const target = new Date(date)

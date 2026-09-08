@@ -11,6 +11,9 @@ export const createTransactionSchema = z.object({
   category: z.string().trim().min(1).max(120).nullish(),
   km: z.coerce.number().int().positive().nullish(),
   notes: z.string().trim().max(2000).nullish(),
+  // Gasto/Mantenimiento: si viene en true, se descuenta de la cuota semanal del
+  // carro (crea un ChargeAdjustment negativo) sin tocar el monto del gasto.
+  deductFromCuota: z.coerce.boolean().optional().default(false),
   // Factura y datos de mantenimiento (opcionales)
   invoiceKey: z.string().trim().min(1).max(400).nullish(),
   vendorName: z.string().trim().min(1).max(160).nullish(),

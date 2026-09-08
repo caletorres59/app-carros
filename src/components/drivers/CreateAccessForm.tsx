@@ -3,41 +3,28 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 
 interface Props {
   driverId: string
-  suggestedEmail: string
+  plate: string | null
 }
 
-function randomPassword() {
-  return 'flota-' + Math.random().toString(36).slice(2, 8)
-}
-
-export function CreateAccessForm({ driverId, suggestedEmail }: Props) {
+export function CreateAccessForm({ driverId, plate }: Props) {
   const router = useRouter()
-  const [email, setEmail] = useState(suggestedEmail)
-  const [tempPassword, setTempPassword] = useState(randomPassword())
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [created, setCreated] = useState<{ email: string; tempPassword: string } | null>(null)
+  const [created, setCreated] = useState(false)
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
+  async function handleClick() {
     setError('')
     setLoading(true)
-    const res = await fetch(`/api/drivers/${driverId}/access`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, tempPassword }),
-    })
+    const res = await fetch(`/api/drivers/${driverId}/access`, { method: 'POST' })
     setLoading(false)
     if (!res.ok) {
       const body = await res.json().catch(() => ({}))
       return setError(body.error ?? 'No se pudo crear el acceso')
     }
-    setCreated({ email, tempPassword })
+    setCreated(true)
     router.refresh()
   }
 
@@ -46,32 +33,28 @@ export function CreateAccessForm({ driverId, suggestedEmail }: Props) {
       <div className="bg-emerald-50 rounded-xl p-4 text-sm space-y-1">
         <p className="font-medium text-emerald-900">Acceso creado</p>
         <p className="text-emerald-800">
-          Email: <span className="font-mono">{created.email}</span>
-        </p>
-        <p className="text-emerald-800">
-          Contraseña temporal: <span className="font-mono font-semibold">{created.tempPassword}</span>
-        </p>
-        <p className="text-xs text-emerald-700 pt-1">
-          Pásale estos datos al conductor. Al entrar por primera vez la app le pide cambiar la contraseña.
+          El conductor entra con la placa de su carro{plate ? <span className="font-mono font-semibold"> ({plate})</span> : ''}, sin
+          usuario ni contraseña.
         </p>
       </div>
     )
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
-      <div className="space-y-1.5">
-        <Label htmlFor="email">Email de acceso</Label>
-        <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="temp">Contraseña temporal</Label>
-        <Input id="temp" value={tempPassword} onChange={(e) => setTempPassword(e.target.value)} required />
-      </div>
+    <div className="space-y-2">
+      <p className="text-sm text-muted-foreground">
+        {plate ? (
+          <>
+            Va a entrar con la placa <span className="font-mono font-semibold">{plate}</span>, sin contraseña.
+          </>
+        ) : (
+          'Todavía no tiene carro asignado — asignale uno para que pueda entrar con la placa.'
+        )}
+      </p>
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <Button type="submit" disabled={loading} size="sm">
+      <Button onClick={handleClick} disabled={loading} size="sm">
         {loading ? 'Creando…' : 'Crear acceso'}
       </Button>
-    </form>
+    </div>
   )
 }

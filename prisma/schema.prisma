@@ -58,6 +58,19 @@ enum ChargeStatus {
   WAIVED
 }
 
+enum ChargeAdjustmentKind {
+  DIA_NO_TRABAJADO // descuento por días no trabajados / taller
+  GASTO // gasto operativo descontado de la cuota
+  MANTENIMIENTO // repuesto / taller descontado de la cuota
+  MANUAL // ajuste a mano (corrección, condonación parcial…)
+}
+
+enum ApprovalStatus {
+  APPROVED // aplicado (default: casi todo entra directo)
+  PENDING // la admin lo registró y espera el visto bueno del dueño
+  REJECTED // el dueño lo rechazó — queda en el libro sin tocar la cuota
+}
+
 enum WorkedStatus {
   WORKED
   NOT_WORKED
@@ -131,6 +144,7 @@ model User {
 
   // Relaciones de autoría
   createdTransactions Transaction[]      @relation("TxCreatedBy")
+  approvedTransactions Transaction[]     @relation("TxApprovedBy")
   createdWorkedDays   WorkedDay[]        @relation("WorkedDayCreatedBy")
   createdAdjustments  ChargeAdjustment[] @relation("AdjustmentCreatedBy")
   createdContracts    DriverContract[]   @relation("ContractCreatedBy")
@@ -256,14 +270,19 @@ model WeeklyCharge {
 }
 
 model ChargeAdjustment {
-  id             String       @id @default(cuid())
+  id             String              @id @default(cuid())
   weeklyChargeId String
-  weeklyCharge   WeeklyCharge @relation(fields: [weeklyChargeId], references: [id])
+  weeklyCharge   WeeklyCharge        @relation(fields: [weeklyChargeId], references: [id])
   amount         Int // con signo (casi siempre negativo)
   reason         String
+  kind           ChargeAdjustmentKind @default(MANUAL)
+  transactionId  String? // gasto/mantenimiento que originó el descuento
+  transaction    Transaction?        @relation(fields: [transactionId], references: [id])
   createdById    String?
-  createdBy      User?        @relation("AdjustmentCreatedBy", fields: [createdById], references: [id])
-  createdAt      DateTime     @default(now())
+  createdBy      User?               @relation("AdjustmentCreatedBy", fields: [createdById], references: [id])
+  createdAt      DateTime            @default(now())
+
+  @@index([transactionId])
 }
 
 // ─────────────────────────── Libro mayor ───────────────────────────
@@ -289,18 +308,28 @@ model Transaction {
   notes         String?
   source        String? // import:excel | import:whatsapp | manual
 
+  // Aprobación del dueño: solo un gasto/mantenimiento que la admin marca "descontar
+  // de la cuota" queda PENDING; todo lo demás nace APPROVED.
+  approvalStatus  ApprovalStatus @default(APPROVED)
+  approvedById    String?
+  approvedBy      User?          @relation("TxApprovedBy", fields: [approvedById], references: [id])
+  approvedAt      DateTime?
+  rejectionReason String?
+
   createdById String?
   createdBy   User?     @relation("TxCreatedBy", fields: [createdById], references: [id])
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
 
-  maintenance   Maintenance?
-  documentLinks DocumentLink[]
+  maintenance      Maintenance?
+  documentLinks    DocumentLink[]
+  chargeAdjustments ChargeAdjustment[]
 
   @@index([vehicleId, date])
   @@index([kind, date])
   @@index([weeklyChargeId])
+  @@index([approvalStatus])
 }
 
 model Maintenance {

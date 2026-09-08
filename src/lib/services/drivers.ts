@@ -48,20 +48,29 @@ export async function getDriver(id: string) {
   return d
 }
 
-interface CreateAccessInput {
-  email: string
-  tempPassword: string
+// Crea la cuenta de acceso (rol DRIVER) para un conductor que aún no la tiene.
+// El conductor entra solo con la placa de su carro (provider 'driver-plate' en
+// auth.ts), sin usuario ni contraseña. El email/passwordHash de abajo son solo
+// un identificador interno para el esquema — nunca se le comunican al conductor.
+function slugEmail(firstName: string, lastName: string): string {
+  const base = `${firstName}.${lastName}`
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z.]/g, '')
+  return `${base}@flota.local`
 }
 
-/** Crea la cuenta de acceso (rol DRIVER) para un conductor que aún no la tiene. */
-export async function createDriverAccess(driverId: string, input: CreateAccessInput, actorId?: string) {
+export async function createDriverAccess(driverId: string, actorId?: string) {
   const driver = await db.driver.findUnique({ where: { id: driverId }, include: { user: true } })
   if (!driver) throw AppError.notFound('Conductor no encontrado')
   if (driver.user) throw AppError.conflict('Este conductor ya tiene una cuenta de acceso')
 
-  const email = input.email.toLowerCase().trim()
-  const taken = await db.user.findUnique({ where: { email } })
-  if (taken) throw AppError.conflict('Ya existe un usuario con ese email')
+  const base = slugEmail(driver.firstName, driver.lastName)
+  let email = base
+  for (let i = 2; await db.user.findUnique({ where: { email } }); i++) {
+    email = base.replace('@', `${i}@`)
+  }
 
   const user = await db.user.create({
     data: {
@@ -70,8 +79,8 @@ export async function createDriverAccess(driverId: string, input: CreateAccessIn
       role: 'DRIVER',
       driverId: driver.id,
       isActive: true,
-      mustChangePassword: true,
-      passwordHash: await bcrypt.hash(input.tempPassword, 10),
+      mustChangePassword: false,
+      passwordHash: await bcrypt.hash(crypto.randomUUID(), 10),
     },
   })
   await writeAudit({ actorId, action: 'driver.access_created', entity: 'User', entityId: user.id, after: { driverId, email } })

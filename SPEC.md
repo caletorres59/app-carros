@@ -83,14 +83,19 @@ Acceso total de lectura y escritura. Además, exclusivo:
 - **Borrado definitivo** (hard delete) y restauración de registros con soft-delete
 - Ver el registro de auditoría
 - **Hoja de vida del vehículo** (§6.16): historial completo de taller + novedades por carro, con buscador
+- **Aprobar descuentos a la cuota** (§6.18): todo gasto/repuesto que la ADMIN marca
+  "descontar de la cuota" queda pendiente hasta que el OWNER lo aprueba o rechaza
 
 ### 2.2 ADMIN (Sara)
 
 Opera el día a día. Puede:
 
 - Registrar **pagos** de conductores (monto, fecha, semana que cubre, comprobante Nequi)
-- Registrar **gastos** y **mantenimientos** (con factura adjunta)
+- Registrar **gastos** y **mantenimientos** (con factura adjunta). Todo repuesto /
+  reparación se registra como **Mantenimiento** → entra a la hoja de vida (§6.16).
 - Registrar **ajustes** a la cuota de una semana (descuento por día no trabajado, festivo, taller)
+- Pedir que un gasto/repuesto **se descuente de la cuota** de esa semana → la solicitud
+  queda **pendiente de aprobación** del OWNER (§6.18); no afecta la cartera hasta que él aprueba
 - Marcar **días trabajados / no trabajados / en taller**
 - Gestionar **vehículos, conductores, asignaciones y contratos**
 - Subir y clasificar **documentos**
@@ -106,8 +111,12 @@ Opera el día a día. Puede:
 - **Reportar novedad:** una o más fotos + descripción + categoría + (opcional) ubicación y fecha del hecho
 - **Ver el historial de sus propias novedades** y su estado (Abierta / En revisión / Resuelta)
 - Ver los datos de contacto de su vehículo asignado (placa, alias) — solo para referencia
+- **Ver su cuota semanal** (`/portal/cuota`, §6.17): el semáforo con la semana actual, el
+  día de pago, cuánto debe **su carro** (bruto) y el historial semana por semana con los
+  descuentos aplicados. No ve nada de los otros carros ni del negocio.
 
-**No puede:** ver pagos, finanzas, cuotas, saldos, otros conductores, otros vehículos, reportes, ni ningún dato del negocio. El conductor **no ve cuánto debe ni cuánto pagó** en esta app.
+**No puede:** ver pagos de otros, finanzas del negocio, otros conductores, otros vehículos,
+reportes, ni la cartera global. Solo ve la cuota de su propia asignación.
 
 ### 2.4 Matriz resumida
 
@@ -117,6 +126,8 @@ Opera el día a día. Puede:
 | Ver/gestionar novedades (todas) | ✔ | ✔ | ✖ (solo las suyas, lectura) |
 | Registrar pago / gasto / mantenimiento | ✔ | ✔ | ✖ |
 | Ajustar cuota semanal | ✔ | ✔ | ✖ |
+| Ver semáforo de su propia cuota (§6.17) | ✔ | ✔ | ✔ (solo su carro) |
+| Aprobar descuentos a la cuota (§6.18) | ✔ | ✖ | ✖ |
 | Días trabajados | ✔ | ✔ | ✖ |
 | Vehículos / conductores / contratos | ✔ | ✔ | ✖ |
 | Documentos | ✔ | ✔ | ✖ |
@@ -760,6 +771,47 @@ Pantalla única + detalle:
 - **Solo lectura.** Las intervenciones se siguen creando desde *Nueva transacción →
   Mantenimiento* (§6.5); este módulo solo consulta. Sin cambios de schema.
 
+### 6.17 Semáforo de cuota semana a semana (3 roles)
+
+Servicio único `lib/services/cuota-status.ts` (`getCuotaStatus(vehicleId)` /
+`getCuotaStatusFlota()`); misma lógica para conductor, admin y dueño, cambia solo el
+monto mostrado (**bruto** = `weeklyRate + adminFee` para el conductor; **neto** =
+`weeklyRate` para la cartera de owner/admin).
+
+- **Ancla:** semana del último pago de la asignación (fallback `startDate`). Desde ahí
+  se listan **todas** las semanas hasta la actual — pagadas y no pagadas.
+- **Cada semana** lleva: cuota base, descuentos aplicados (`ChargeAdjustment`, con
+  concepto y monto), descuentos **en trámite** (transacciones `PENDING`, §6.18), lo
+  pagado, el saldo y su estado (`PAGADA` / `PARCIAL` / `PENDIENTE` / `EN_CURSO`).
+- **Deuda actual:** cada semana **anterior** a la actual sin pagar suma su saldo
+  **completo**; la semana **en curso**, si ya pasó el día de pago, suma
+  `saldo × min(díasAtraso, 7) / 7`. Nunca se infla: solo cuenta lo registrado.
+- **Front (los 3 roles):** encabezado con la **semana actual** (número + rango de
+  fechas), el **día de pago** rotulado, tira L-M-M-J-V-S-D con hoy resaltado, y el
+  **historial** semana por semana (`components/pagos/HistorialCuotas.tsx`, compartido).
+  - Conductor: `/portal/cuota` (bruto). Owner/Admin: dentro de `/pagos` (neto) y en la
+    ficha del vehículo. Reporte matriz semanas × carros: `/reports/semanas`.
+
+### 6.18 Aprobación de descuentos a la cuota (OWNER)
+
+Cuando la **ADMIN** registra un gasto o mantenimiento y marca *"descontar de la cuota
+de esta semana"*, la transacción nace `approvalStatus = PENDING` y **no** crea el
+`ChargeAdjustment`: el descuento no toca la cartera ni el semáforo del conductor hasta
+que el **OWNER** lo aprueba. (Si el que registra es el OWNER, entra directo.)
+
+- **Bandeja `/aprobaciones`** (`approvals:read` = OWNER + ADMIN; `approvals:decide` =
+  solo OWNER): lista las solicitudes pendientes con carro, monto, semana afectada,
+  quién la pidió y la **factura** (miniatura / link con URL firmada). El OWNER
+  **Aprueba** (crea el `ChargeAdjustment` negativo en la `WeeklyCharge` de la semana
+  del gasto, `kind = GASTO | MANTENIMIENTO`, ligado por `transactionId`) o **Rechaza**
+  (con motivo; la transacción queda en el libro sin tocar la cuota).
+- **Avisos in-app:** al OWNER cuando hay algo por aprobar (badge en el sidebar + alerta
+  en el dashboard); a la ADMIN cuando su solicitud se resuelve.
+- **Modelo:** `Transaction.approvalStatus / approvedById / approvedAt / rejectionReason`;
+  `ChargeAdjustment.kind` (enum `DIA_NO_TRABAJADO | GASTO | MANTENIMIENTO | MANUAL`) +
+  `transactionId` — reemplazan el hack anterior de meter `[tx:<id>]` en el texto.
+  Servicio: `lib/services/approvals.ts`.
+
 ### 6.15 Notificaciones y tiempo real
 
 - **En pantalla:** dashboard del owner con auto-revalidación cada 15–20s (endpoint `/api/feed`). Suficiente para el volumen del negocio.
@@ -777,7 +829,7 @@ Pantalla única + detalle:
 
 Cada fase: objetivo, alcance, fuera de alcance, entregable, criterios de aceptación. Estimaciones en días de desarrollo efectivo.
 
-> **Estado a 31 ago 2026:** P0 · P1 · P2 · P3 · P4 · P5 · P6 · P7 · P8 ✅ completados
+> **Estado a 7 sep 2026:** P0 · P1 · P2 · P3 · P4 · P5 · P6 · P7 · P8 · P9 ✅ completados
 > y verificados (rama `feat/v4-fundacion`, PR #1). Falta: deploy a Vercel.
 > Detalle: ver `HANDOFF.md`.
 
@@ -944,8 +996,32 @@ gastos operativos, renovaciones SOAT/tecno, export Excel/PDF.
 novedades mecánicas en orden; buscar "batería" deja solo esas entradas; como ADMIN
 el módulo no aparece y `/hoja-de-vida` da "no encontrado". Sin migración de base de datos.
 
+### P9 — Semáforo de cuota semana a semana + aprobación de descuentos · 2–3 días — ✅ HECHO (7-sep-2026)
+
+**Objetivo:** que los 3 roles vean con claridad la cuota semana a semana, y que ningún
+descuento a la cuota ocurra sin el visto bueno del dueño.
+**Alcance (§6.17 + §6.18):**
+- Rework de `lib/services/cuota-status.ts`: devuelve todas las semanas desde el ancla,
+  cada una con descuentos (aplicados y en trámite), pagado, saldo y estado. Deuda =
+  semanas pasadas completas + semana en curso fraccional (`cuota÷7` por día).
+- `components/pagos/HistorialCuotas.tsx` (compartido) + rediseño de `CuotaSemaforo`
+  (encabezado con semana actual + día de pago + tira de días) + `/pagos` + `/reports/semanas`.
+- Flujo de aprobación: `ApprovalStatus` en `Transaction`, `ChargeAdjustmentKind` +
+  `transactionId` en `ChargeAdjustment` (migración `aprobaciones_y_origen_ajustes`).
+  `lib/services/approvals.ts`, `/aprobaciones` (bandeja), `POST
+  /api/transactions/[id]/approval`, acciones RBAC `approvals:read` / `approvals:decide`.
+- Regla: todo repuesto/reparación se registra como Mantenimiento → hoja de vida.
+- Script `npm run backfill:ajustes` (origen de los `ChargeAdjustment` viejos).
+**Fuera de alcance (P10):** rol `MECANICO` + vista de hojas de vida de toda la flota
+para un mecánico externo (la data ya queda lista: todo repuesto es un `Maintenance`).
+**Criterios de aceptación:** la ADMIN registra un repuesto de $40.000 con "descontar de
+la cuota" → queda pendiente, la cartera no cambia; el OWNER lo aprueba en `/aprobaciones`
+→ la cuota de esa semana baja $40.000 y el historial del conductor lista el descuento;
+al rechazarlo, la cuota no se toca. El semáforo muestra la semana actual y el día de pago.
+
 ### Backlog / Fase futura
 
+- **Perfil de mecánico (P10):** rol `MECANICO` con acceso a las hojas de vida de toda la flota
 - Exportación de reportes a Excel y PDF
 - Integración RUNT (consulta por placa: SOAT, tecno, estado, multas)
 - OCR de facturas (autocompletar `Document` desde la imagen)

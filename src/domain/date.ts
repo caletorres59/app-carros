@@ -34,6 +34,34 @@ export function isoWeekStart(date: Date): Date {
   return d
 }
 
+/** Fecha de calendario de HOY en Bogotá, como Date a mediodía UTC. */
+export function todayInBogota(): Date {
+  const iso = new Intl.DateTimeFormat('en-CA', { timeZone: BOGOTA_TZ }).format(new Date())
+  return parseCalendarDate(iso)
+}
+
+/** Día de semana ISO (1=lunes … 7=domingo) de una fecha. */
+export function isoWeekday(date: Date): number {
+  const day = date.getUTCDay()
+  return day === 0 ? 7 : day
+}
+
+/** Día de pago de una semana: lunes ISO + (weekday−1) días. weekday: 1=lun … 7=dom. */
+export function weekdayDate(weekStart: Date, weekday: number): Date {
+  const d = new Date(weekStart)
+  d.setUTCDate(d.getUTCDate() + (weekday - 1))
+  return d
+}
+
+/** Próxima fecha (mediodía UTC) cuyo día de semana ISO es `weekday`, contando hoy. */
+export function nextWeekday(weekday: number, from: Date = new Date()): Date {
+  const base = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate(), 12))
+  const iso = base.getUTCDay() === 0 ? 7 : base.getUTCDay()
+  const delta = (weekday - iso + 7) % 7
+  base.setUTCDate(base.getUTCDate() + delta)
+  return base
+}
+
 /** Primer día del mes (mediodía UTC). */
 export function monthStart(year: number, month1: number): Date {
   return new Date(Date.UTC(year, month1 - 1, 1, 12))

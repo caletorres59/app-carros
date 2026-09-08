@@ -50,6 +50,7 @@ export function TransactionForm({ defaultVehicleId }: Props) {
     vendorName: '',
     nextServiceKm: '',
     nextServiceDate: '',
+    deductFromCuota: false,
   })
   const [invoice, setInvoice] = useState<File | null>(null)
 
@@ -61,7 +62,11 @@ export function TransactionForm({ defaultVehicleId }: Props) {
   }, [])
 
   function set(field: string, value: string) {
-    setForm((prev) => ({ ...prev, [field]: value, ...(field === 'kind' ? { category: '' } : {}) }))
+    setForm((prev) => ({
+      ...prev,
+      [field]: value,
+      ...(field === 'kind' ? { category: '', deductFromCuota: value === 'EXPENSE' } : {}),
+    }))
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -95,6 +100,7 @@ export function TransactionForm({ defaultVehicleId }: Props) {
           pendingAmount: Number((form.pendingAmount || '0').replace(/\./g, '')),
           km: form.km ? Number(form.km) : undefined,
           notes: form.notes || null,
+          deductFromCuota: form.kind !== 'PAYMENT' ? form.deductFromCuota : undefined,
           invoiceKey,
           vendorName: form.kind === 'MAINTENANCE' && form.vendorName ? form.vendorName : undefined,
           nextServiceKm: form.kind === 'MAINTENANCE' && form.nextServiceKm ? Number(form.nextServiceKm) : undefined,
@@ -186,6 +192,24 @@ export function TransactionForm({ defaultVehicleId }: Props) {
             </SelectContent>
           </Select>
         </div>
+      )}
+
+      {(form.kind === 'EXPENSE' || form.kind === 'MAINTENANCE') && (
+        <label className="flex items-start gap-2.5 rounded-xl border p-3 text-sm cursor-pointer">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 rounded border-input"
+            checked={form.deductFromCuota}
+            onChange={(e) => setForm((prev) => ({ ...prev, deductFromCuota: e.target.checked }))}
+          />
+          <span>
+            <span className="font-medium">Descontar de la cuota de esta semana</span>
+            <br />
+            <span className="text-muted-foreground text-xs">
+              El ingreso de la cuota se registra completo; este gasto se resta de lo que le falta pagar al conductor esa semana.
+            </span>
+          </span>
+        </label>
       )}
 
       <div className="grid grid-cols-2 gap-3">

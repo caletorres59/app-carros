@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { requireCan } from '@/lib/auth/policy'
 import { getCarteraSemanal } from '@/lib/services/payments'
+import { getCuotaStatusFlota } from '@/lib/services/cuota-status'
 import { toCalendarISO } from '@/domain/date'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { PagosTabs } from '@/components/pagos/PagosTabs'
@@ -22,8 +23,9 @@ export default async function PagosPage({ searchParams }: Props) {
   await requireCan('payments:read')
   const { weekStart: weekStartParam } = await searchParams
 
-  const cartera = await getCarteraSemanal(weekStartParam)
+  const [cartera, cuotas] = await Promise.all([getCarteraSemanal(weekStartParam), getCuotaStatusFlota()])
   const weekIso = toCalendarISO(cartera.weekStart)
+  const totalAcumulado = cuotas.reduce((s, c) => s + c.totalAdeudadoNeto, 0)
 
   return (
     <div className="p-4 md:p-8 max-w-3xl mx-auto space-y-6">
@@ -70,9 +72,14 @@ export default async function PagosPage({ searchParams }: Props) {
             ? 'Todos los carros al día'
             : `${cartera.enMora} carro${cartera.enMora === 1 ? '' : 's'} sin pagar · ${cartera.alDia} al día`}
         </p>
+        {totalAcumulado > cartera.porCobrar && (
+          <p className={cartera.porCobrar > 0 ? 'text-xs text-red-700 mt-2' : 'text-xs text-emerald-700 mt-2'}>
+            Acumulado (todas las semanas atrasadas): <span className="font-semibold">{formatCurrency(totalAcumulado)}</span>
+          </p>
+        )}
       </div>
 
-      <CarteraTable filas={cartera.filas} weekStart={weekIso} />
+      <CarteraTable filas={cartera.filas} weekStart={weekIso} cuotas={cuotas} />
     </div>
   )
 }
