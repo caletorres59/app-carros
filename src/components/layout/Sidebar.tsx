@@ -6,7 +6,7 @@ import { signOut } from 'next-auth/react'
 import { cn } from '@/lib/utils'
 import {
   Car, LayoutDashboard, ArrowLeftRight, HandCoins, BellRing, FileText, FileSignature,
-  CalendarDays, LogOut, Menu, X, BarChart2, Wallet, Bell, Users, ClipboardList, CheckCheck,
+  CalendarDays, LogOut, Menu, X, BarChart2, Wallet, Bell, Users, ClipboardList, CheckCheck, Wrench,
 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -20,6 +20,7 @@ const NAV_ITEMS: {
   { href: '/',              label: 'Dashboard',       icon: LayoutDashboard },
   { href: '/vehicles',      label: 'Vehículos',       icon: Car },
   { href: '/hoja-de-vida',  label: 'Hoja de vida',    icon: ClipboardList, ownerOnly: true },
+  { href: '/mecanico',      label: 'Mecánico',        icon: Wrench, ownerOnly: true },
   { href: '/pagos',         label: 'Pagos',           icon: HandCoins },
   { href: '/aprobaciones',  label: 'Aprobaciones',    icon: CheckCheck },
   { href: '/transactions',  label: 'Transacciones',   icon: ArrowLeftRight },

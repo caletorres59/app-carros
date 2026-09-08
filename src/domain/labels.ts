@@ -19,6 +19,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   OWNER: 'Dueño',
   ADMIN: 'Administradora',
   DRIVER: 'Conductor',
+  MECANICO: 'Mecánico',
 }
 
 export const VEHICLE_STATUS_LABEL: Record<VehicleStatus, string> = {
@@ -67,6 +68,7 @@ export const NOVEDAD_CATEGORY_LABEL: Record<NovedadCategory, string> = {
 export const NOVEDAD_STATUS_LABEL: Record<NovedadStatus, string> = {
   ABIERTA: 'Abierta',
   EN_REVISION: 'En revisión',
+  AGENDADA: 'Agendada',
   RESUELTA: 'Resuelta',
 }
 

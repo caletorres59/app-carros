@@ -19,16 +19,26 @@ interface Opts {
   userId: string
   maxFiles?: number
   allowPdf?: boolean
+  /** Nombre del campo del FormData a leer. Default: 'files'. */
+  field?: string
+  /** Si es true, no lanza cuando no hay archivos: devuelve []. */
+  optional?: boolean
 }
 
-/** Sube los archivos del campo `files` de un FormData y devuelve sus storage keys. */
-export async function uploadFiles(req: Request, opts: Opts): Promise<string[]> {
-  const { folder, userId, maxFiles = 4, allowPdf = false } = opts
-  const form = await req.formData().catch(() => {
-    throw AppError.validation('Se esperaba un formulario con archivos')
-  })
-  const files = form.getAll('files').filter((f): f is File => f instanceof File)
-  if (files.length === 0) throw AppError.validation('No se enviaron archivos')
+/** Sube los archivos del campo `files` (o `opts.field`) de un FormData y devuelve sus storage keys. */
+export async function uploadFiles(req: Request | FormData, opts: Opts): Promise<string[]> {
+  const { folder, userId, maxFiles = 4, allowPdf = false, field = 'files', optional = false } = opts
+  const form =
+    req instanceof FormData
+      ? req
+      : await req.formData().catch(() => {
+          throw AppError.validation('Se esperaba un formulario con archivos')
+        })
+  const files = form.getAll(field).filter((f): f is File => f instanceof File)
+  if (files.length === 0) {
+    if (optional) return []
+    throw AppError.validation('No se enviaron archivos')
+  }
   if (files.length > maxFiles) throw AppError.validation(`Máximo ${maxFiles} archivo(s)`)
 
   const store = await storage()

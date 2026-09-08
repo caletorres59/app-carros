@@ -5,6 +5,12 @@ import type { NovedadCategory, NovedadStatus } from '@prisma/client'
 // taller (Maintenance) con las novedades mecánicas / accidentes del mismo carro.
 // Las intervenciones se siguen creando desde "Nueva transacción → Mantenimiento".
 
+export interface HistoryDoc {
+  id: string
+  kind: string
+  isImage: boolean
+}
+
 export type HistoryEvent =
   | {
       kind: 'maint'
@@ -17,7 +23,7 @@ export type HistoryEvent =
       odometerKm: number | null
       nextServiceKm: number | null
       nextServiceDate: Date | null
-      docId: string | null
+      docs: HistoryDoc[]
     }
   | {
       kind: 'novedad'
@@ -65,7 +71,11 @@ export async function getVehicleHistory(plate: string): Promise<VehicleHistory> 
       orderBy: { date: 'desc' },
       include: {
         transaction: {
-          select: { documentLinks: { select: { document: { select: { id: true } } } } },
+          select: {
+            documentLinks: {
+              select: { document: { select: { id: true, kind: true, mimeType: true, deletedAt: true } } },
+            },
+          },
         },
       },
     }),
@@ -88,7 +98,10 @@ export async function getVehicleHistory(plate: string): Promise<VehicleHistory> 
       odometerKm: m.odometerKm,
       nextServiceKm: m.nextServiceKm,
       nextServiceDate: m.nextServiceDate,
-      docId: m.transaction?.documentLinks[0]?.document.id ?? null,
+      docs: (m.transaction?.documentLinks ?? [])
+        .map((l) => l.document)
+        .filter((d) => !d.deletedAt)
+        .map((d) => ({ id: d.id, kind: d.kind as string, isImage: !!d.mimeType?.startsWith('image/') })),
     })),
     ...novedades.map((n): HistoryEvent => ({
       kind: 'novedad',

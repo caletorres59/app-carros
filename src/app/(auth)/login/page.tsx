@@ -10,7 +10,15 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import { Car } from 'lucide-react'
 
-type Modo = 'admin' | 'conductor'
+type Modo = 'conductor' | 'mecanico' | 'admin'
+
+const TABS: { value: Modo; label: string }[] = [
+  { value: 'conductor', label: 'Conductor' },
+  { value: 'mecanico', label: 'Mecánico' },
+  { value: 'admin', label: 'Admin' },
+]
+
+const DEST: Record<Modo, string> = { conductor: '/portal', mecanico: '/taller', admin: '/' }
 
 export default function LoginPage() {
   const router = useRouter()
@@ -18,6 +26,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [plate, setPlate] = useState('')
+  const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -29,14 +38,22 @@ export default function LoginPage() {
     const result =
       modo === 'conductor'
         ? await signIn('driver-plate', { plate, redirect: false })
-        : await signIn('credentials', { email, password, redirect: false })
+        : modo === 'mecanico'
+          ? await signIn('mechanic-code', { code, redirect: false })
+          : await signIn('credentials', { email, password, redirect: false })
 
     setLoading(false)
 
     if (result?.error) {
-      setError(modo === 'conductor' ? 'Esa placa no tiene un conductor activo' : 'Email o contraseña incorrectos')
+      setError(
+        modo === 'conductor'
+          ? 'Esa placa no tiene un conductor activo'
+          : modo === 'mecanico'
+            ? 'Ese código no es válido'
+            : 'Email o contraseña incorrectos',
+      )
     } else {
-      router.push('/')
+      router.push(DEST[modo])
     }
   }
 
@@ -53,33 +70,23 @@ export default function LoginPage() {
           <p className="text-sm text-muted-foreground">Gestión de flota Uber — Pereira</p>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 gap-1 bg-muted rounded-lg p-1 mb-4">
-            <button
-              type="button"
-              onClick={() => {
-                setModo('conductor')
-                setError('')
-              }}
-              className={cn(
-                'rounded-md py-1.5 text-sm font-medium transition-colors',
-                modo === 'conductor' ? 'bg-background shadow-sm' : 'text-muted-foreground',
-              )}
-            >
-              Conductor
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setModo('admin')
-                setError('')
-              }}
-              className={cn(
-                'rounded-md py-1.5 text-sm font-medium transition-colors',
-                modo === 'admin' ? 'bg-background shadow-sm' : 'text-muted-foreground',
-              )}
-            >
-              Administrador
-            </button>
+          <div className="grid grid-cols-3 gap-1 bg-muted rounded-lg p-1 mb-4">
+            {TABS.map((t) => (
+              <button
+                key={t.value}
+                type="button"
+                onClick={() => {
+                  setModo(t.value)
+                  setError('')
+                }}
+                className={cn(
+                  'rounded-md py-1.5 text-sm font-medium transition-colors',
+                  modo === t.value ? 'bg-background shadow-sm' : 'text-muted-foreground',
+                )}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -93,6 +100,20 @@ export default function LoginPage() {
                   value={plate}
                   onChange={(e) => setPlate(e.target.value)}
                   placeholder="ABC-123"
+                  className="text-center text-lg font-mono tracking-widest uppercase"
+                  required
+                />
+              </div>
+            ) : modo === 'mecanico' ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="code">Código del taller</Label>
+                <Input
+                  id="code"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder="XXXXXX"
                   className="text-center text-lg font-mono tracking-widest uppercase"
                   required
                 />

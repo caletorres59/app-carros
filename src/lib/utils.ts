@@ -75,6 +75,20 @@ export function normalizePlate(value: string): string {
   return clean
 }
 
+// Normaliza un código de acceso rápido: mayúsculas, solo letras y números.
+// "abc 123" / "abc-123" → "ABC123"
+export function normalizeAccessCode(value: string): string {
+  return value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+}
+
+// Genera un código de acceso legible (sin caracteres ambiguos: 0/O, 1/I).
+export function generateAccessCode(length = 6): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  let out = ''
+  for (let i = 0; i < length; i++) out += alphabet[Math.floor(Math.random() * alphabet.length)]
+  return out
+}
+
 // Días hasta una fecha (para alertas de vencimiento)
 export function daysUntil(date: string | Date): number {
   const target = new Date(date)

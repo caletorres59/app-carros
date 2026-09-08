@@ -17,8 +17,10 @@ export default auth((req) => {
   if (!isLoggedIn && !isLoginPage) {
     return NextResponse.redirect(new URL('/login', req.url))
   }
+  const home = role === 'DRIVER' ? '/portal' : role === 'MECANICO' ? '/taller' : '/'
+
   if (isLoggedIn && isLoginPage) {
-    return NextResponse.redirect(new URL(role === 'DRIVER' ? '/portal' : '/', req.url))
+    return NextResponse.redirect(new URL(home, req.url))
   }
 
   // Cambio de clave obligatorio: nada más es accesible hasta cambiarla.
@@ -26,7 +28,7 @@ export default auth((req) => {
     return NextResponse.redirect(new URL(CHANGE_PW, req.url))
   }
   if (isLoggedIn && !mustChangePassword && pathname === CHANGE_PW) {
-    return NextResponse.redirect(new URL(role === 'DRIVER' ? '/portal' : '/', req.url))
+    return NextResponse.redirect(new URL(home, req.url))
   }
 
   // El conductor solo tiene el portal de novedades.
@@ -34,7 +36,15 @@ export default auth((req) => {
     return NextResponse.redirect(new URL('/portal', req.url))
   }
   if (isLoggedIn && role && role !== 'DRIVER' && pathname.startsWith('/portal')) {
-    return NextResponse.redirect(new URL('/', req.url))
+    return NextResponse.redirect(new URL(home, req.url))
+  }
+
+  // El mecánico solo tiene el portal del taller.
+  if (isLoggedIn && role === 'MECANICO' && !pathname.startsWith('/taller') && pathname !== CHANGE_PW) {
+    return NextResponse.redirect(new URL('/taller', req.url))
+  }
+  if (isLoggedIn && role && role !== 'MECANICO' && pathname.startsWith('/taller')) {
+    return NextResponse.redirect(new URL(home, req.url))
   }
 })
 

@@ -15,6 +15,7 @@ interface Props {
 const NEXT: Record<NovedadStatus, { label: string; to: NovedadStatus }[]> = {
   ABIERTA: [{ label: 'Marcar en revisión', to: 'EN_REVISION' }, { label: 'Resolver', to: 'RESUELTA' }],
   EN_REVISION: [{ label: 'Resolver', to: 'RESUELTA' }, { label: 'Reabrir', to: 'ABIERTA' }],
+  AGENDADA: [{ label: 'Resolver', to: 'RESUELTA' }, { label: 'Reabrir', to: 'ABIERTA' }],
   RESUELTA: [{ label: 'Reabrir', to: 'ABIERTA' }],
 }
 

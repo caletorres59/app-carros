@@ -2,8 +2,9 @@ import { db } from '@/lib/db'
 import type { NovedadCategory, NovedadStatus } from '@prisma/client'
 import { AppError } from '@/domain/errors'
 import { writeAudit } from '@/lib/audit'
-import { notifyNovedadCreated } from '@/lib/notify'
+import { notifyNovedadCreated, notifyCitaTaller } from '@/lib/notify'
 import { storage } from '@/lib/storage'
+import { parseCalendarDate } from '@/domain/date'
 import type { Session } from '@/lib/auth/policy'
 
 interface CreateNovedadInput {
@@ -39,7 +40,7 @@ export async function createNovedad(input: CreateNovedadInput) {
   })
 
   await writeAudit({ actorId: input.reportedById, action: 'novedad.create', entity: 'Novedad', entityId: novedad.id, after: { vehicleId: novedad.vehicleId, category: novedad.category } })
-  await notifyNovedadCreated(novedad)
+  await notifyNovedadCreated({ ...novedad, plate: novedad.vehicle.plate })
   return novedad
 }
 
@@ -132,6 +133,53 @@ export async function updateStatus(id: string, input: UpdateStatusInput, session
     entityId: id,
     before,
     after: { status: novedad.status },
+  })
+  return novedad
+}
+
+interface AppointmentInput {
+  appointmentAt: string // YYYY-MM-DD
+  appointmentNote?: string | null
+  mechanicNotes?: string | null
+}
+
+/** El mecánico (o owner/admin) escribe el diagnóstico y agenda la cita en el taller. */
+export async function setAppointment(id: string, input: AppointmentInput, session: Session) {
+  const before = await db.novedad.findUnique({
+    where: { id },
+    include: {
+      vehicle: { select: { plate: true } },
+      driver: { select: { user: { select: { id: true } } } },
+    },
+  })
+  if (!before) throw AppError.notFound('Novedad no encontrada')
+
+  const appointmentAt = parseCalendarDate(input.appointmentAt)
+  const novedad = await db.novedad.update({
+    where: { id },
+    data: {
+      appointmentAt,
+      appointmentNote: input.appointmentNote?.trim() || null,
+      appointmentSetById: session.user.id,
+      mechanicNotes: input.mechanicNotes?.trim() || before.mechanicNotes || null,
+      status: before.status === 'RESUELTA' ? before.status : 'AGENDADA',
+    },
+  })
+
+  await writeAudit({
+    actorId: session.user.id,
+    action: 'novedad.appointment',
+    entity: 'Novedad',
+    entityId: id,
+    after: { appointmentAt: appointmentAt.toISOString(), appointmentNote: novedad.appointmentNote },
+  })
+  await notifyCitaTaller({
+    id: novedad.id,
+    vehicleId: novedad.vehicleId,
+    plate: before.vehicle.plate,
+    driverUserId: before.driver?.user?.id ?? null,
+    appointmentAt,
+    appointmentNote: novedad.appointmentNote,
   })
   return novedad
 }

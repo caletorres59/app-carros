@@ -14,7 +14,9 @@
 // Idempotente: usa upsert por clave natural. Correr con `npm run seed`.
 
 import bcrypt from 'bcryptjs'
+import { randomUUID } from 'node:crypto'
 import { calendarDate } from '../src/domain/date'
+import { generateAccessCode } from '../src/lib/utils'
 import { makeClient } from './_client'
 
 const db = makeClient()
@@ -103,8 +105,26 @@ async function main() {
       passwordHash: await bcrypt.hash(adminPass, 10),
     },
   })
-  console.log(`  ✓ OWNER  ${ownerEmail}`)
-  console.log(`  ✓ ADMIN  ${adminEmail}`)
+
+  // Mecánico: entra con un código simple (sin contraseña). Un solo usuario MECANICO.
+  const mecanicoCode = process.env.MECANICO_ACCESS_CODE || generateAccessCode(6)
+  const mecanico = await db.user.upsert({
+    where: { email: 'mecanico@flota.local' },
+    update: { role: 'MECANICO', name: 'Mecánico', isActive: true },
+    create: {
+      email: 'mecanico@flota.local', name: 'Mecánico', role: 'MECANICO',
+      accessCode: mecanicoCode,
+      passwordHash: await bcrypt.hash(randomUUID(), 10),
+    },
+  })
+  // Si ya existía sin código (o se pasó uno por env), asegurarlo.
+  if (!mecanico.accessCode || process.env.MECANICO_ACCESS_CODE) {
+    await db.user.update({ where: { id: mecanico.id }, data: { accessCode: mecanicoCode } })
+  }
+
+  console.log(`  ✓ OWNER    ${ownerEmail}`)
+  console.log(`  ✓ ADMIN    ${adminEmail}`)
+  console.log(`  ✓ MECANICO código: ${mecanico.accessCode ?? mecanicoCode}`)
 
   // ── Vehículos, conductores, asignaciones ──────────────────────
   for (const v of VEHICLES) {

@@ -3,7 +3,7 @@ import Credentials from 'next-auth/providers/credentials'
 import bcrypt from 'bcryptjs'
 import { db } from '@/lib/db'
 import { authConfig } from '@/lib/auth.config'
-import { normalizePlate } from '@/lib/utils'
+import { normalizePlate, normalizeAccessCode } from '@/lib/utils'
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   ...authConfig,
@@ -69,6 +69,34 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           email: user.email,
           role: user.role,
           driverId: user.driverId,
+          mustChangePassword: false,
+        }
+      },
+    }),
+    // Acceso del mecánico: un código simple, sin contraseña. Cale lo genera y
+    // regenera desde /mecanico. Hay un solo usuario MECANICO.
+    Credentials({
+      id: 'mechanic-code',
+      credentials: {
+        code: { label: 'Código', type: 'text' },
+      },
+      async authorize(credentials) {
+        const accessCode = normalizeAccessCode(String(credentials?.code ?? ''))
+        if (!accessCode) return null
+
+        const user = await db.user.findFirst({
+          where: { accessCode, role: 'MECANICO', isActive: true },
+        })
+        if (!user) return null
+
+        await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
+
+        return {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          driverId: null,
           mustChangePassword: false,
         }
       },

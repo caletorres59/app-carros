@@ -40,6 +40,10 @@ export type Action =
   | 'vehicleHistory:read'
   | 'approvals:read'
   | 'approvals:decide'
+  | 'taller:read'
+  | 'maintenance:register'
+  | 'novedades:appointment'
+  | 'mecanico:manage'
 
 const OWNER_ADMIN: Action[] = [
   'transactions:read',
@@ -63,16 +67,32 @@ const OWNER_ADMIN: Action[] = [
   'contracts:read',
   'contracts:manage',
   'approvals:read',
+  // Sara también puede registrar trabajos de taller y agendar citas.
+  'maintenance:register',
+  'novedades:appointment',
 ]
 
 // Acciones exclusivas del dueño (Carlos). Sara (ADMIN) NO las tiene.
 // Patrón para futuras acciones solo-OWNER: agregarlas acá.
-const OWNER_ONLY: Action[] = ['vehicleHistory:read', 'approvals:decide']
+const OWNER_ONLY: Action[] = ['vehicleHistory:read', 'approvals:decide', 'mecanico:manage']
+
+// El mecánico externo: portal del taller, hojas de vida de toda la flota, registrar
+// trabajos y atender novedades (diagnóstico + cita). No ve finanzas ni cartera.
+const MECANICO: Action[] = [
+  'taller:read',
+  'maintenance:register',
+  'novedades:read',
+  'novedades:resolve',
+  'novedades:appointment',
+  'vehicleHistory:read',
+  'vehicles:read',
+]
 
 const PERMISSIONS: Record<Role, Set<Action>> = {
   OWNER: new Set([...OWNER_ADMIN, ...OWNER_ONLY]),
   ADMIN: new Set(OWNER_ADMIN),
   DRIVER: new Set<Action>(['novedades:read', 'novedades:report']),
+  MECANICO: new Set(MECANICO),
 }
 
 /** ¿La sesión puede ejecutar la acción? Función pura. */

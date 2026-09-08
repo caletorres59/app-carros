@@ -1,9 +1,49 @@
 # HANDOFF — FlotaManager
 
-**Última sesión: 7 sep 2026** · rama `feat/v4-fundacion` · Claude Code
+**Última sesión: 8 sep 2026** · rama `feat/v4-fundacion` · Claude Code
 
-Estado: **P0 · P1 · P2 · P3 · P4 · P5 · P6 · P7 · P8 · P9 hechos** (+ imports WhatsApp y Desfases).
+Estado: **P0 … P10 hechos** (+ imports WhatsApp y Desfases).
 Falta **el deploy a Vercel** (PR #1 abierto). `build` · `lint` · `tsc` verdes.
+
+## 🔧 P10 — Perfil de mecánico / portal del taller (HECHO, 8-sep)
+
+- **Migración `perfil_mecanico`** (aplicada a la BD de Supabase compartida): `Role +
+  MECANICO`, `NovedadStatus + AGENDADA`, `User.accessCode`, `Novedad.mechanicNotes /
+  appointmentAt / appointmentNote / appointmentSetById`.
+- **Login por código**: provider `mechanic-code` en `src/lib/auth.ts` (busca
+  `User.accessCode` + role MECANICO). Tercer tab "Mecánico" en `/login`. `src/proxy.ts`
+  restringe MECANICO a `/taller/*` (patrón del conductor). Un solo usuario MECANICO
+  (`mecanico@flota.local`), lo crea el seed e imprime el código. **Código actual: `LLKEET`**
+  (regenerable en `/mecanico`).
+- **RBAC** (`src/lib/auth/policy.ts`): `taller:read` (MECANICO), `maintenance:register`
+  (MECANICO+OWNER+ADMIN), `novedades:appointment` (id.), `mecanico:manage` (solo OWNER,
+  en `OWNER_ONLY`). MECANICO también tiene `vehicleHistory:read` y `vehicles:read`.
+- **Portal `/taller`** (`src/app/taller/`, layout propio + `TallerNav`): inbox de todas
+  las novedades · `/taller/carros` + `/taller/carros/[plate]` (reusan `getVehicleHistory`
+  + `VehicleHistoryTimeline`) · `/taller/registrar` (`WorkshopVisitForm`) ·
+  `/taller/novedad/[id]` (`NovedadTallerPanel`: diagnóstico + agendar cita + cerrar).
+- **`src/lib/services/taller.ts`**: `registerWorkshopVisit` → `Transaction` (MAINTENANCE,
+  `approvalStatus APPROVED`, `source 'mecanico'`) + `Maintenance` + `Document` factura
+  (`VENDOR_INVOICE`) y fotos (`DIAGNOSTIC_PHOTO`) vía `DocumentLink`; actualiza
+  `currentKm`; si viene `novedadId` la deja RESUELTA. **Entra directo, no toca cuotas.**
+  `getMecanicoAccess` / `regenerateMecanicoCode`. `listTallerNovedades`.
+- **`setAppointment`** en `src/lib/services/novedades.ts` → estado `AGENDADA` +
+  `notifyCitaTaller` (avisa al user del conductor y a los OWNER). `PATCH
+  /api/novedades/[id]/cita`.
+- **`src/lib/notify.ts`**: `notifyUsers` helper; `notifyNovedadCreated` ahora también
+  avisa a los MECANICO; `notifyCitaTaller` nuevo. La cita se ve en `/novedades/[id]`
+  (owner/admin) y `/portal/[id]` (conductor).
+- **`getVehicleHistory`**: el evento `maint` pasa de `docId` a `docs[]` (factura + fotos);
+  `VehicleHistoryTimeline` muestra la galería.
+- **`/mecanico`** (solo OWNER, ítem `ownerOnly` en `Sidebar`): `AccessCodeCard` muestra el
+  código y lo regenera. `uploadFiles` (`src/lib/upload.ts`) ahora acepta `FormData`, un
+  `field` custom y `optional`.
+- **Seed** crea el MECANICO; `.env.example` tiene `MECANICO_ACCESS_CODE` (opcional).
+- Verificado: smoke-test de servicios (11/11 ✅) + checks HTTP del portal (`/taller`,
+  `/taller/carros`, `/taller/registrar` 200; `/pagos` → redirect a `/taller`). Datos de
+  prueba borrados, código restaurado a `LLKEET`.
+- **Sigue P11**: centro de notificaciones para los 3 roles + WhatsApp. Las filas
+  `Notification` y `src/lib/notify-external.ts` ya quedan pobladas/enganchadas.
 
 ## 📊 P9 — Semáforo de cuota semana a semana + aprobación de descuentos (HECHO, 7-sep)
 

@@ -40,24 +40,90 @@ async function notifyOwnerAdmin(
   await sendExternalAviso(aviso)
 }
 
+/** Crea una Notification in-app para cada `userIds`. No despacha canal externo
+ *  (eso lo maneja quien la llama si aplica). */
+export async function notifyUsers(
+  userIds: string[],
+  type: string,
+  payload: Record<string, unknown>,
+): Promise<void> {
+  const ids = [...new Set(userIds.filter(Boolean))]
+  if (ids.length === 0) return
+  await db.notification.createMany({
+    data: ids.map((recipientId) => ({
+      recipientId,
+      channel: 'inapp',
+      type,
+      payload: payload as object,
+      status: 'pending',
+    })),
+  })
+}
+
 interface NovedadLike {
   id: string
   vehicleId: string
   category: string
+  plate?: string
 }
 
 export async function notifyNovedadCreated(novedad: NovedadLike): Promise<void> {
+  const href = `/novedades/${novedad.id}`
+  const title = `Novedad ${novedad.plate ?? ''} · ${novedad.category}`.trim()
   await notifyOwnerAdmin('novedad.created', {
     novedadId: novedad.id,
     vehicleId: novedad.vehicleId,
     category: novedad.category,
-    href: `/novedades/${novedad.id}`,
+    title,
+    href,
+  })
+  // El mecánico también se entera de toda novedad (decisión de Cale). Su enlace
+  // apunta a su propio portal.
+  const mecanicos = await db.user.findMany({
+    where: { role: 'MECANICO', isActive: true },
+    select: { id: true },
+  })
+  await notifyUsers(mecanicos.map((m) => m.id), 'novedad.created', {
+    novedadId: novedad.id,
+    vehicleId: novedad.vehicleId,
+    category: novedad.category,
+    title,
+    href: `/taller/novedad/${novedad.id}`,
   })
   await writeAudit({
     action: 'notify.novedad_created',
     entity: 'Novedad',
     entityId: novedad.id,
     after: { channel: 'inapp', vehicleId: novedad.vehicleId, category: novedad.category },
+  })
+}
+
+interface CitaTallerLike {
+  id: string
+  vehicleId: string
+  plate: string
+  driverUserId: string | null
+  appointmentAt: Date
+  appointmentNote: string | null
+}
+
+/** El mecánico agendó una cita en el taller — avisar al conductor del carro y al dueño. */
+export async function notifyCitaTaller(n: CitaTallerLike): Promise<void> {
+  const owners = await db.user.findMany({ where: { role: 'OWNER', isActive: true }, select: { id: true } })
+  const nota = n.appointmentNote ? ` · «${n.appointmentNote}»` : ''
+  const title = `Cita en el taller · ${n.plate} · ${formatDate(n.appointmentAt)}${nota}`
+  const payload = { novedadId: n.id, vehicleId: n.vehicleId, title }
+
+  await notifyUsers(owners.map((o) => o.id), 'cita.taller', { ...payload, href: `/novedades/${n.id}` })
+  if (n.driverUserId) {
+    await notifyUsers([n.driverUserId], 'cita.taller', { ...payload, href: `/portal/${n.id}` })
+  }
+  await sendExternalAviso({ type: 'cita.taller', title, href: `/novedades/${n.id}` })
+  await writeAudit({
+    action: 'notify.cita_taller',
+    entity: 'Novedad',
+    entityId: n.id,
+    after: { channel: 'inapp', plate: n.plate, appointmentAt: n.appointmentAt.toISOString() },
   })
 }
 

@@ -85,6 +85,7 @@ Acceso total de lectura y escritura. Además, exclusivo:
 - **Hoja de vida del vehículo** (§6.16): historial completo de taller + novedades por carro, con buscador
 - **Aprobar descuentos a la cuota** (§6.18): todo gasto/repuesto que la ADMIN marca
   "descontar de la cuota" queda pendiente hasta que el OWNER lo aprueba o rechaza
+- **Acceso del mecánico** (§6.19): genera y regenera el código con el que entra el mecánico
 
 ### 2.2 ADMIN (Sara)
 
@@ -118,24 +119,38 @@ Opera el día a día. Puede:
 **No puede:** ver pagos de otros, finanzas del negocio, otros conductores, otros vehículos,
 reportes, ni la cartera global. Solo ve la cuota de su propia asignación.
 
-### 2.4 Matriz resumida
+### 2.4 MECANICO (mecánico externo)
 
-| Acción | OWNER | ADMIN | DRIVER |
-|---|---|---|---|
-| Reportar novedad | ✔ | ✔ | ✔ (solo su vehículo) |
-| Ver/gestionar novedades (todas) | ✔ | ✔ | ✖ (solo las suyas, lectura) |
-| Registrar pago / gasto / mantenimiento | ✔ | ✔ | ✖ |
-| Ajustar cuota semanal | ✔ | ✔ | ✖ |
-| Ver semáforo de su propia cuota (§6.17) | ✔ | ✔ | ✔ (solo su carro) |
-| Aprobar descuentos a la cuota (§6.18) | ✔ | ✖ | ✖ |
-| Días trabajados | ✔ | ✔ | ✖ |
-| Vehículos / conductores / contratos | ✔ | ✔ | ✖ |
-| Documentos | ✔ | ✔ | ✖ |
-| Dashboard tiempo real | ✔ | parcial (operación) | ✖ |
-| Todos los reportes | ✔ | operación/cartera | ✖ |
-| Gestión de usuarios | ✔ | ✖ | ✖ |
-| Configuración / auditoría / hard-delete | ✔ | ✖ | ✖ |
-| Hoja de vida del vehículo (§6.16) | ✔ | ✖ | ✖ |
+**Portal del taller (`/taller`), separado del resto de la app.** Entra con un **código
+simple** (sin usuario ni clave), que el OWNER genera y regenera desde `/mecanico`.
+Un solo usuario MECANICO. Ver §6.19.
+
+- **Ve todas las novedades** de la flota y recibe aviso de cada una que reporta un conductor.
+- Sobre una novedad: escribe el **diagnóstico** ("cómo la va a atacar") y **agenda la cita
+  en el taller** (fecha + nota). Al agendar, se avisa al **conductor del carro y al OWNER**.
+- **Registra los trabajos** que hace: descripción, fecha, categoría, kilometraje, **costo**,
+  taller, próximo servicio, **factura y fotos**. Entra **directo** al libro y a la hoja de vida.
+- **Consulta la hoja de vida de todos los carros** (`/taller/carros`).
+
+**No puede:** ver pagos, cuotas, cartera, finanzas, conductores, contratos, reportes, ni
+gestión de usuarios. No aprueba nada. No toca cuotas.
+
+### 2.5 Matriz resumida
+
+| Acción | OWNER | ADMIN | DRIVER | MECANICO |
+|---|---|---|---|---|
+| Reportar novedad | ✔ | ✔ | ✔ (su vehículo) | ✖ |
+| Ver/gestionar novedades (todas) | ✔ | ✔ | ✖ (solo suyas) | ✔ |
+| Diagnóstico + cita en el taller (§6.19) | ✔ | ✔ | ✖ | ✔ |
+| Registrar pago / gasto | ✔ | ✔ | ✖ | ✖ |
+| Registrar trabajo de taller (§6.19) | ✔ | ✔ | ✖ | ✔ (directo) |
+| Ajustar / aprobar cuota (§6.17, §6.18) | ✔ | parcial | ✖ | ✖ |
+| Ver semáforo de su propia cuota (§6.17) | ✔ | ✔ | ✔ (su carro) | ✖ |
+| Hoja de vida del vehículo (§6.16 / §6.19) | ✔ | ✖ | ✖ | ✔ (todos) |
+| Acceso del mecánico (`/mecanico`) | ✔ | ✖ | ✖ | ✖ |
+| Días trabajados · Vehículos · Contratos · Documentos | ✔ | ✔ | ✖ | ✖ |
+| Dashboard tiempo real · Reportes | ✔ | parcial | ✖ | ✖ |
+| Gestión de usuarios · Configuración · auditoría · hard-delete | ✔ | ✖ | ✖ | ✖ |
 
 ---
 
@@ -812,6 +827,32 @@ que el **OWNER** lo aprueba. (Si el que registra es el OWNER, entra directo.)
   `transactionId` — reemplazan el hack anterior de meter `[tx:<id>]` en el texto.
   Servicio: `lib/services/approvals.ts`.
 
+### 6.19 Portal del taller (MECANICO)
+
+Portal aparte (`/taller`, mobile-first) con el mismo patrón que el portal del conductor:
+proxy restringe al rol, layout propio, login por **código** (provider `mechanic-code` en
+`auth.ts`; el código vive en `User.accessCode`). El OWNER lo administra en `/mecanico`
+(`getMecanicoAccess` / `regenerateMecanicoCode`, `POST /api/mecanico/codigo`).
+
+- **Inbox** (`/taller`): todas las novedades de la flota, abiertas primero. El mecánico
+  recibe una `Notification` por **cada** novedad que reporta un conductor
+  (`notifyNovedadCreated` notifica OWNER + ADMIN + MECANICO).
+- **Novedad** (`/taller/novedad/[id]`): ve descripción + fotos del conductor; escribe el
+  **diagnóstico** (`Novedad.mechanicNotes`) y **agenda la cita** (`appointmentAt` +
+  `appointmentNote`, estado → `AGENDADA`). `PATCH /api/novedades/[id]/cita` →
+  `setAppointment` → `notifyCitaTaller` avisa al **conductor del carro y al OWNER**. La
+  cita aparece en `/novedades/[id]` (owner/admin) y en `/portal/[id]` (conductor).
+- **Registrar trabajo** (`/taller/registrar`): `registerWorkshopVisit` crea
+  `Transaction` (MAINTENANCE, `approvalStatus APPROVED`, `source 'mecanico'`) +
+  `Maintenance` + `Document` factura (`VENDOR_INVOICE`) y fotos (`DIAGNOSTIC_PHOTO`)
+  ligados por `DocumentLink`. Actualiza `currentKm`. Si viene de una novedad, la deja
+  `RESUELTA`. **Entra directo** — el mecánico es de confianza (decisión de Cale). No toca cuotas.
+- **Hojas de vida** (`/taller/carros`, `/taller/carros/[plate]`): reusan
+  `getVehicleHistory` + `VehicleHistoryTimeline` (que ahora muestra factura **y** fotos).
+
+Acciones RBAC: `taller:read`, `maintenance:register` (+ OWNER/ADMIN), `novedades:appointment`
+(+ OWNER/ADMIN), `mecanico:manage` (solo OWNER).
+
 ### 6.15 Notificaciones y tiempo real
 
 - **En pantalla:** dashboard del owner con auto-revalidación cada 15–20s (endpoint `/api/feed`). Suficiente para el volumen del negocio.
@@ -829,7 +870,7 @@ que el **OWNER** lo aprueba. (Si el que registra es el OWNER, entra directo.)
 
 Cada fase: objetivo, alcance, fuera de alcance, entregable, criterios de aceptación. Estimaciones en días de desarrollo efectivo.
 
-> **Estado a 7 sep 2026:** P0 · P1 · P2 · P3 · P4 · P5 · P6 · P7 · P8 · P9 ✅ completados
+> **Estado a 8 sep 2026:** P0 · P1 · P2 · P3 · P4 · P5 · P6 · P7 · P8 · P9 · P10 ✅ completados
 > y verificados (rama `feat/v4-fundacion`, PR #1). Falta: deploy a Vercel.
 > Detalle: ver `HANDOFF.md`.
 
@@ -1019,9 +1060,27 @@ la cuota" → queda pendiente, la cartera no cambia; el OWNER lo aprueba en `/ap
 → la cuota de esa semana baja $40.000 y el historial del conductor lista el descuento;
 al rechazarlo, la cuota no se toca. El semáforo muestra la semana actual y el día de pago.
 
+### P10 — Perfil de mecánico (portal del taller) · 2–3 días — ✅ HECHO (8-sep-2026)
+
+**Objetivo:** que el mecánico de confianza registre lo que le hace a los carros y atienda
+las novedades, sin ver nada de finanzas.
+**Alcance (§6.19):** rol `MECANICO` + login por código (`User.accessCode`, provider
+`mechanic-code`); portal `/taller` (inbox de novedades · hojas de vida de toda la flota ·
+registrar trabajo con factura y fotos); diagnóstico + cita en el taller sobre una novedad
+(`Novedad.mechanicNotes` / `appointmentAt`, estado `AGENDADA`, aviso al conductor y al
+OWNER); el mecánico recibe aviso de toda novedad; `/mecanico` (solo OWNER) genera/regenera
+el código. Migración `perfil_mecanico`. Servicios `lib/services/taller.ts`,
+`setAppointment` en `novedades.ts`, `notifyCitaTaller` en `notify.ts`.
+**Fuera de alcance (P11):** centro de notificaciones unificado + WhatsApp.
+**Criterios de aceptación:** el mecánico entra con su código a `/taller`; registra un
+trabajo con factura + 2 fotos → aparece en `/taller/carros/<placa>` y en la hoja de vida
+del OWNER, sin tocar cuotas; un conductor reporta una novedad → le llega aviso al mecánico;
+el mecánico agenda una cita → le llega aviso al conductor y al OWNER. `/pagos` le responde
+redirect a `/taller`.
+
 ### Backlog / Fase futura
 
-- **Perfil de mecánico (P10):** rol `MECANICO` con acceso a las hojas de vida de toda la flota
+- **Notificaciones + WhatsApp (P11):** centro de notificaciones para los 3 roles + envío por WhatsApp/email
 - Exportación de reportes a Excel y PDF
 - Integración RUNT (consulta por placa: SOAT, tecno, estado, multas)
 - OCR de facturas (autocompletar `Document` desde la imagen)

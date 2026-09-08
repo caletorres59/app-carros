@@ -158,13 +158,19 @@ function MaintRow({ e }: { e: Extract<HistoryEvent, { kind: 'maint' }> }) {
               .join(' · ')}
           </p>
         )}
-        {e.docId && (
-          <Link
-            href={`/documentos/${e.docId}`}
-            className="text-xs text-blue-600 mt-1 inline-flex items-center gap-1 hover:underline"
-          >
-            <FileText className="h-3 w-3" /> factura
-          </Link>
+        {e.docs.length > 0 && (
+          <div className="mt-1 flex flex-wrap gap-2">
+            {e.docs.map((d) => (
+              <Link
+                key={d.id}
+                href={`/documentos/${d.id}`}
+                className="text-xs text-blue-600 inline-flex items-center gap-1 hover:underline"
+              >
+                {d.isImage ? <Camera className="h-3 w-3" /> : <FileText className="h-3 w-3" />}
+                {d.kind === 'VENDOR_INVOICE' ? 'factura' : d.isImage ? 'foto' : 'documento'}
+              </Link>
+            ))}
+          </div>
         )}
       </div>
       <div className="text-right shrink-0">
