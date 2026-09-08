@@ -3,11 +3,14 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { Car, LogOut } from 'lucide-react'
 import { PortalNav } from '@/components/portal/PortalNav'
+import { countUnread } from '@/lib/services/notifications'
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const session = await auth()
   if (!session?.user) redirect('/login')
   if (session.user.role !== 'DRIVER') redirect('/')
+
+  const unread = await countUnread(session.user.id)
 
   return (
     <div className="min-h-screen bg-muted/30 flex flex-col">
@@ -29,7 +32,7 @@ export default async function PortalLayout({ children }: { children: React.React
           </button>
         </form>
       </header>
-      <PortalNav />
+      <PortalNav unread={unread} />
       <main className="flex-1 w-full max-w-md mx-auto px-4 py-6">{children}</main>
     </div>
   )

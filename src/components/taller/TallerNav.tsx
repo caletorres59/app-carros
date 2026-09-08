@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
-import { Bell, Car, Plus } from 'lucide-react'
+import { Bell, Car, Plus, Inbox } from 'lucide-react'
 
 const TABS = [
   {
@@ -14,14 +14,16 @@ const TABS = [
   },
   { href: '/taller/carros', label: 'Carros', icon: Car, match: (p: string) => p.startsWith('/taller/carros') },
   { href: '/taller/registrar', label: 'Registrar', icon: Plus, match: (p: string) => p.startsWith('/taller/registrar') },
+  { href: '/taller/avisos', label: 'Avisos', icon: Inbox, match: (p: string) => p.startsWith('/taller/avisos') },
 ]
 
-export function TallerNav() {
+export function TallerNav({ unread = 0 }: { unread?: number }) {
   const pathname = usePathname()
   return (
     <nav className="flex border-b bg-background">
       {TABS.map((t) => {
         const active = t.match(pathname)
+        const badge = t.href === '/taller/avisos' && unread > 0
         return (
           <Link
             key={t.href}
@@ -34,6 +36,11 @@ export function TallerNav() {
             )}
           >
             <t.icon className="h-4 w-4" /> {t.label}
+            {badge && (
+              <span className="text-xs font-semibold rounded-full px-1.5 min-w-[1.25rem] text-center bg-red-100 text-red-700">
+                {unread}
+              </span>
+            )}
           </Link>
         )
       })}

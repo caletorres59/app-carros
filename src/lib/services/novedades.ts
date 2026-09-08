@@ -2,7 +2,8 @@ import { db } from '@/lib/db'
 import type { NovedadCategory, NovedadStatus } from '@prisma/client'
 import { AppError } from '@/domain/errors'
 import { writeAudit } from '@/lib/audit'
-import { notifyNovedadCreated, notifyCitaTaller } from '@/lib/notify'
+import { notifyNovedadCreated, notifyCitaTaller, notifyUsers } from '@/lib/notify'
+import { NOVEDAD_STATUS_LABEL } from '@/domain/labels'
 import { storage } from '@/lib/storage'
 import { parseCalendarDate } from '@/domain/date'
 import type { Session } from '@/lib/auth/policy'
@@ -112,7 +113,14 @@ interface UpdateStatusInput {
 }
 
 export async function updateStatus(id: string, input: UpdateStatusInput, session: Session) {
-  const before = await db.novedad.findUnique({ where: { id }, select: { status: true } })
+  const before = await db.novedad.findUnique({
+    where: { id },
+    select: {
+      status: true,
+      driver: { select: { user: { select: { id: true } } } },
+      vehicle: { select: { plate: true } },
+    },
+  })
   if (!before) throw AppError.notFound('Novedad no encontrada')
 
   const resolving = input.status === 'RESUELTA'
@@ -131,9 +139,19 @@ export async function updateStatus(id: string, input: UpdateStatusInput, session
     action: `novedad.${input.status.toLowerCase()}`,
     entity: 'Novedad',
     entityId: id,
-    before,
+    before: { status: before.status },
     after: { status: novedad.status },
   })
+
+  // El conductor del carro se entera del cambio de estado — solo in-app.
+  const driverUserId = before.driver?.user?.id
+  if (driverUserId && before.status !== novedad.status) {
+    await notifyUsers([driverUserId], 'novedad.updated', {
+      novedadId: id,
+      title: `Novedad ${before.vehicle.plate} · ${NOVEDAD_STATUS_LABEL[novedad.status]}`,
+      href: `/portal/${id}`,
+    })
+  }
   return novedad
 }
 

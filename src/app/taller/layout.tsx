@@ -3,11 +3,14 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { Wrench, LogOut } from 'lucide-react'
 import { TallerNav } from '@/components/taller/TallerNav'
+import { countUnread } from '@/lib/services/notifications'
 
 export default async function TallerLayout({ children }: { children: React.ReactNode }) {
   const session = await auth()
   if (!session?.user) redirect('/login')
   if (session.user.role !== 'MECANICO') redirect('/')
+
+  const unread = await countUnread(session.user.id)
 
   return (
     <div className="min-h-screen bg-muted/30 flex flex-col">
@@ -29,7 +32,7 @@ export default async function TallerLayout({ children }: { children: React.React
           </button>
         </form>
       </header>
-      <TallerNav />
+      <TallerNav unread={unread} />
       <main className="flex-1 w-full max-w-md mx-auto px-4 py-6">{children}</main>
     </div>
   )

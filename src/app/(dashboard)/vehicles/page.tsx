@@ -1,6 +1,7 @@
 import { auth } from '@/lib/auth'
 import { listVehicles } from '@/lib/services/vehicles'
 import { VEHICLE_STATUS_LABEL } from '@/domain/labels'
+import { EstadoDocRow } from '@/components/vehicles/EstadoDocBadge'
 import { Badge } from '@/components/ui/badge'
 import { Car } from 'lucide-react'
 import Link from 'next/link'
@@ -77,6 +78,10 @@ export default async function VehiclesPage() {
                       {v.currentAssignment.driver.firstName} {v.currentAssignment.driver.lastName}
                     </span>
                   )}
+                </div>
+                <div className="border-t pt-2 space-y-1.5">
+                  <EstadoDocRow label="SOAT" expiry={v.soatExpiry} variant="card" />
+                  <EstadoDocRow label="Tecno" expiry={v.tecnoExpiry} variant="card" />
                 </div>
               </div>
             </Link>

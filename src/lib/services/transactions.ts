@@ -4,7 +4,7 @@ import { parseCalendarDate, isoWeekStart } from '@/domain/date'
 import { writeAudit } from '@/lib/audit'
 import { recalcWeeklyCharge, addChargeAdjustment } from '@/lib/services/charges'
 import { formatCurrency } from '@/lib/utils'
-import { notifyAprobacionPendiente } from '@/lib/notify'
+import { notifyAprobacionPendiente, notifyGastoAprobado } from '@/lib/notify'
 import type { CreateTransactionInput } from '@/lib/validators/transactions'
 
 export { recalcWeeklyCharge }
@@ -198,6 +198,18 @@ export async function createTransaction(
     entityId: tx.id,
     after: { vehicleId: tx.vehicleId, kind: tx.kind, amount: tx.amount, date: input.date, category: category },
   })
+
+  // Cualquier gasto/mantenimiento que entra directo (sin quedar PENDING) ya está aprobado.
+  if ((input.kind === 'EXPENSE' || input.kind === 'MAINTENANCE') && tx.approvalStatus === 'APPROVED') {
+    await notifyGastoAprobado({
+      id: tx.id,
+      vehicleId: tx.vehicleId,
+      plate: tx.vehicle.plate,
+      amount: tx.amount,
+      category,
+      kind: input.kind,
+    })
+  }
 
   return tx
 }

@@ -1078,9 +1078,27 @@ del OWNER, sin tocar cuotas; un conductor reporta una novedad → le llega aviso
 el mecánico agenda una cita → le llega aviso al conductor y al OWNER. `/pagos` le responde
 redirect a `/taller`.
 
+### P11 — Notificaciones + WhatsApp + estados de SOAT/tecno · ~1.5 días — ✅ HECHO (8-sep-2026)
+
+**Objetivo:** que los 4 roles tengan una página de avisos con contador, que todo aviso de
+owner/admin llegue además a un grupo de WhatsApp existente, y que SOAT/tecno muestren estado
+explícito. Spec detallado en `SPEC-P11.md`. **Sin migración.**
+**Alcance:** (A) páginas `/portal/avisos` y `/taller/avisos` + contador en `PortalNav` /
+`TallerNav`; `novedad.updated` avisa al conductor (solo in-app). (B) `notify-external.ts`
+reescrito para Green-API (envío a un grupo, no a números — Meta no envía a grupos); env vars
+`GREENAPI_*` + `NOTIFY_WHATSAPP_EVENTS`; evento `gasto.aprobado`; `POST /api/notificaciones/test`
++ botón "Probar WhatsApp"; `npm run whatsapp:grupos`. (C) `estadoVencimiento()` en
+`domain/date.ts` + `EstadoDocBadge` en `/vehicles` y la ficha.
+**Config:** solo variables de entorno. El alta de Green-API (cuenta gratis + QR con el número
+del dueño + `chatId` del grupo) la hace el dueño; guía en `.env.example`.
+**Criterios de aceptación:** cada rol ve su página de avisos con el contador; al registrar un
+pago llega al grupo con formato legible y queda in-app; cualquier gasto que quede aprobado
+llega al grupo; SOAT vencido → badge rojo "Vencido" en el listado y la ficha.
+
 ### Backlog / Fase futura
 
-- **Notificaciones + WhatsApp (P11):** centro de notificaciones para los 3 roles + envío por WhatsApp/email
+- **Preferencias de notificación por usuario** + campana desplegable + push web/PWA (P11 dejó
+  fuera esto a propósito: config global por env vars, sin matriz por persona)
 - Exportación de reportes a Excel y PDF
 - Integración RUNT (consulta por placa: SOAT, tecno, estado, multas)
 - OCR de facturas (autocompletar `Document` desde la imagen)

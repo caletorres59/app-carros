@@ -79,3 +79,23 @@ export function daysUntil(date: Date): number {
   const b = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
   return Math.round((b - a) / 86_400_000)
 }
+
+// ─────────────────────────── Estado de vencimiento (SOAT / tecno) ───────────────────────────
+
+export type EstadoVencimiento = 'VIGENTE' | 'POR_VENCER' | 'VENCIDO' | 'SIN_DATO'
+
+/** Días a partir de los cuales un documento se considera "por vencer". */
+export const POR_VENCER_DIAS = 30
+
+/** Estado de un documento legal según su fecha de vencimiento.
+ *  `dias` = días de calendario hasta el vencimiento (negativo = venció hace tantos). */
+export function estadoVencimiento(expiry: Date | string | null | undefined): {
+  estado: EstadoVencimiento
+  dias: number | null
+} {
+  if (!expiry) return { estado: 'SIN_DATO', dias: null }
+  const dias = daysUntil(expiry instanceof Date ? expiry : new Date(expiry))
+  if (dias < 0) return { estado: 'VENCIDO', dias }
+  if (dias <= POR_VENCER_DIAS) return { estado: 'POR_VENCER', dias }
+  return { estado: 'VIGENTE', dias }
+}

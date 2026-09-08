@@ -4,7 +4,7 @@ import { isoWeekStart } from '@/domain/date'
 import { writeAudit } from '@/lib/audit'
 import { AppError } from '@/domain/errors'
 import { addChargeAdjustment, recalcWeeklyCharge } from '@/lib/services/charges'
-import { notifyAprobacionResuelta } from '@/lib/notify'
+import { notifyAprobacionResuelta, notifyGastoAprobado } from '@/lib/notify'
 import { formatCurrency } from '@/lib/utils'
 
 // Aprobación del dueño para los descuentos a la cuota que registra la admin.
@@ -144,4 +144,14 @@ export async function decideApproval(
     { id: tx.id, vehicleId: tx.vehicleId, plate: tx.vehicle.plate, amount: tx.amount, category: tx.category ?? '', createdById: tx.createdById },
     'aprobada',
   )
+  const actor = await db.user.findUnique({ where: { id: actorId }, select: { name: true } })
+  await notifyGastoAprobado({
+    id: tx.id,
+    vehicleId: tx.vehicleId,
+    plate: tx.vehicle.plate,
+    amount: tx.amount,
+    category: tx.category,
+    kind: tx.kind as 'EXPENSE' | 'MAINTENANCE',
+    aprobadoPor: actor?.name ?? null,
+  })
 }

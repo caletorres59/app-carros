@@ -4,13 +4,13 @@ import { getVehicleDesfase } from '@/lib/services/desfases'
 import { VehicleDesfaseCard } from '@/components/desfases/VehicleDesfaseCard'
 import { notFound } from 'next/navigation'
 import { formatCurrency, formatDate, cn } from '@/lib/utils'
-import { daysUntil } from '@/domain/date'
 import { TX_KIND_LABEL, WEEKDAY_LABEL } from '@/domain/labels'
+import { EstadoDocRow } from '@/components/vehicles/EstadoDocBadge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   ArrowLeft, Plus, Pencil, ExternalLink, ArrowDownCircle, ArrowUpCircle,
-  Wrench, Scale, AlertTriangle, CheckCircle2, FileText, ClipboardList,
+  Wrench, Scale, FileText, ClipboardList,
 } from 'lucide-react'
 import Link from 'next/link'
 import type { TxKind } from '@prisma/client'
@@ -36,8 +36,6 @@ export default async function VehicleDetailPage({ params }: Props) {
   const desfase = await getVehicleDesfase(vehicle.id)
 
   const { income: income30, expense: expense30 } = vehicle.resumen30d
-  const soatDays = vehicle.soatExpiry ? daysUntil(vehicle.soatExpiry) : null
-  const tecnoDays = vehicle.tecnoExpiry ? daysUntil(vehicle.tecnoExpiry) : null
   const assignment = vehicle.currentAssignment
 
   return (
@@ -127,12 +125,10 @@ export default async function VehicleDetailPage({ params }: Props) {
         </div>
       </div>
 
-      {(soatDays !== null || tecnoDays !== null) && (
-        <div className="space-y-2">
-          {soatDays !== null && <DocAlert label="SOAT" days={soatDays} />}
-          {tecnoDays !== null && <DocAlert label="Tecnomecánica" days={tecnoDays} />}
-        </div>
-      )}
+      <div className="space-y-2">
+        <EstadoDocRow label="SOAT" expiry={vehicle.soatExpiry} />
+        <EstadoDocRow label="Tecnomecánica" expiry={vehicle.tecnoExpiry} />
+      </div>
 
       <VehicleDesfaseCard desfase={desfase} />
 
@@ -188,26 +184,6 @@ export default async function VehicleDetailPage({ params }: Props) {
           </div>
         )}
       </div>
-    </div>
-  )
-}
-
-function DocAlert({ label, days }: { label: string; days: number }) {
-  const expired = days < 0
-  const urgent = days >= 0 && days <= 30
-
-  if (!expired && !urgent) {
-    return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground bg-background rounded-xl px-4 py-3 shadow-sm">
-        <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-        <span>{label} vigente · vence en {days} días</span>
-      </div>
-    )
-  }
-  return (
-    <div className={cn('flex items-center gap-2 text-sm rounded-xl px-4 py-3', expired ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-800')}>
-      <AlertTriangle className="h-4 w-4 shrink-0" />
-      <span>{expired ? `${label} vencido hace ${Math.abs(days)} días` : `${label} vence en ${days} días`}</span>
     </div>
   )
 }

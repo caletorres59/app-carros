@@ -211,6 +211,35 @@ export async function notifyAprobacionPendiente(tx: AprobacionLike): Promise<voi
   })
 }
 
+interface GastoAprobadoLike {
+  id: string
+  vehicleId: string
+  plate: string
+  amount: number
+  category: string | null
+  kind: 'EXPENSE' | 'MAINTENANCE'
+  aprobadoPor?: string | null
+}
+
+/** Un gasto/mantenimiento quedó APROBADO (directo o vía /aprobaciones) — avisar a owner/admin
+ *  y empujar al grupo de WhatsApp. */
+export async function notifyGastoAprobado(g: GastoAprobadoLike): Promise<void> {
+  const tipo = g.kind === 'MAINTENANCE' ? 'Mantenimiento' : 'Gasto'
+  const quien = g.aprobadoPor ? ` · aprobado por ${g.aprobadoPor}` : ''
+  await notifyOwnerAdmin('gasto.aprobado', {
+    transactionId: g.id,
+    vehicleId: g.vehicleId,
+    title: `${g.plate} · ${g.category ?? tipo} · ${formatCurrency(g.amount)}${quien}`,
+    href: '/transactions',
+  })
+  await writeAudit({
+    action: 'notify.gasto_aprobado',
+    entity: 'Transaction',
+    entityId: g.id,
+    after: { channel: 'inapp', plate: g.plate, amount: g.amount },
+  })
+}
+
 /** El dueño resolvió la solicitud — avisar a quien la registró. */
 export async function notifyAprobacionResuelta(
   tx: AprobacionLike & { createdById: string | null },

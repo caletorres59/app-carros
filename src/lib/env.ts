@@ -32,15 +32,16 @@ export const env = {
 
   RESEND_API_KEY: optional('RESEND_API_KEY'),
   MAIL_FROM: optional('MAIL_FROM'),
-  WHATSAPP_API_URL: optional('WHATSAPP_API_URL'),
-  WHATSAPP_API_TOKEN: optional('WHATSAPP_API_TOKEN'),
 
   // Secreto para disparar el barrido de alertas desde un cron (Vercel Cron, etc.).
   // Si no está seteado, el endpoint /api/alerts/sweep solo acepta sesión OWNER/ADMIN.
   CRON_SECRET: optional('CRON_SECRET'),
 
-  // Avisos externos al owner/admin. Si no hay canal configurado, los avisos son
-  // solo in-app (decisión de Cale para la Fase A).
-  OWNER_PHONE: optional('OWNER_PHONE'),
-  ADMIN_PHONE: optional('ADMIN_PHONE'),
+  // WhatsApp (Green-API) — empuje de avisos de owner/admin a un grupo existente.
+  // Sin estas variables, los avisos quedan solo in-app (+ email si hay Resend).
+  GREENAPI_ID_INSTANCE: optional('GREENAPI_ID_INSTANCE'),
+  GREENAPI_API_TOKEN: optional('GREENAPI_API_TOKEN'),
+  GREENAPI_GROUP_CHAT_ID: optional('GREENAPI_GROUP_CHAT_ID'), // ej. 120363XXXXXXXX@g.us
+  // CSV de tipos de aviso que se empujan al grupo. Vacío = todos los de owner/admin.
+  NOTIFY_WHATSAPP_EVENTS: optional('NOTIFY_WHATSAPP_EVENTS'),
 }

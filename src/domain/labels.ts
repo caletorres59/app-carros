@@ -102,6 +102,16 @@ export const VEHICLE_DOC_KIND_LABEL: Record<VehicleDocKind, string> = {
   OTHER: 'Otro',
 }
 
+export const ESTADO_VENCIMIENTO_LABEL: Record<
+  'VIGENTE' | 'POR_VENCER' | 'VENCIDO' | 'SIN_DATO',
+  string
+> = {
+  VIGENTE: 'Vigente',
+  POR_VENCER: 'Por vencer',
+  VENCIDO: 'Vencido',
+  SIN_DATO: 'Sin registro',
+}
+
 export const WEEKDAY_LABEL: Record<number, string> = {
   1: 'Lunes',
   2: 'Martes',

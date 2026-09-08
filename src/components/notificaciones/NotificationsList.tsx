@@ -4,7 +4,10 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { formatDate } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import { Bell, Check, HandCoins, AlertTriangle, ShieldAlert, MessageSquareWarning } from 'lucide-react'
+import {
+  Bell, Check, HandCoins, AlertTriangle, ShieldAlert, MessageSquareWarning,
+  CalendarClock, Clock, CheckCheck, Receipt, MessageSquare, Send,
+} from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { NotifItem } from '@/lib/services/notifications'
 
@@ -13,12 +16,22 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   'payment.overdue': AlertTriangle,
   'doc.expiring': ShieldAlert,
   'novedad.created': MessageSquareWarning,
+  'novedad.updated': MessageSquare,
+  'cita.taller': CalendarClock,
+  'aprobacion.pendiente': Clock,
+  'aprobacion.resuelta': CheckCheck,
+  'gasto.aprobado': Receipt,
 }
 const TYPE_TONE: Record<string, string> = {
   'payment.received': 'text-emerald-600',
   'payment.overdue': 'text-amber-600',
   'doc.expiring': 'text-red-600',
   'novedad.created': 'text-blue-600',
+  'novedad.updated': 'text-slate-500',
+  'cita.taller': 'text-blue-600',
+  'aprobacion.pendiente': 'text-amber-600',
+  'aprobacion.resuelta': 'text-emerald-600',
+  'gasto.aprobado': 'text-emerald-600',
 }
 
 export function NotificationsList({ initial, canSweep = false }: { initial: NotifItem[]; canSweep?: boolean }) {
@@ -26,6 +39,7 @@ export function NotificationsList({ initial, canSweep = false }: { initial: Noti
   const [items, setItems] = useState(initial)
   const [sweeping, setSweeping] = useState(false)
   const [sweepMsg, setSweepMsg] = useState('')
+  const [testing, setTesting] = useState(false)
   const hasUnread = items.some((n) => !n.read)
 
   async function sweep() {
@@ -45,6 +59,25 @@ export function NotificationsList({ initial, canSweep = false }: { initial: Noti
       setSweepMsg(e instanceof Error ? e.message : 'Error inesperado')
     } finally {
       setSweeping(false)
+    }
+  }
+
+  async function testWhatsApp() {
+    setTesting(true)
+    setSweepMsg('')
+    try {
+      const res = await fetch('/api/notificaciones/test', { method: 'POST' })
+      const body = await res.json()
+      if (!res.ok) throw new Error(body.error ?? 'Error')
+      setSweepMsg(
+        body.sent
+          ? 'Mensaje de prueba enviado al grupo de WhatsApp.'
+          : 'WhatsApp no está configurado (faltan variables de entorno).',
+      )
+    } catch (e) {
+      setSweepMsg(e instanceof Error ? e.message : 'Error inesperado')
+    } finally {
+      setTesting(false)
     }
   }
 
@@ -70,6 +103,11 @@ export function NotificationsList({ initial, canSweep = false }: { initial: Noti
         {canSweep && (
           <Button size="sm" variant="outline" className="gap-1.5" disabled={sweeping} onClick={sweep}>
             <ShieldAlert className="h-3.5 w-3.5" /> {sweeping ? 'Revisando…' : 'Revisar vencimientos'}
+          </Button>
+        )}
+        {canSweep && (
+          <Button size="sm" variant="outline" className="gap-1.5" disabled={testing} onClick={testWhatsApp}>
+            <Send className="h-3.5 w-3.5" /> {testing ? 'Enviando…' : 'Probar WhatsApp'}
           </Button>
         )}
         {hasUnread && (

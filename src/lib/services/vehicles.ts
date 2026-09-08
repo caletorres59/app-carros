@@ -14,11 +14,14 @@ export async function listVehicles() {
         take: 1,
         include: { driver: true },
       },
+      vehicleDocuments: true,
     },
   })
   return vehicles.map((v) => ({
     ...v,
     currentAssignment: v.assignments[0] ?? null,
+    soatExpiry: v.vehicleDocuments.find((d) => d.docKind === 'SOAT')?.expiryDate ?? null,
+    tecnoExpiry: v.vehicleDocuments.find((d) => d.docKind === 'TECNO')?.expiryDate ?? null,
   }))
 }
 

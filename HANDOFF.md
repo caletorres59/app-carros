@@ -2,8 +2,54 @@
 
 **Última sesión: 8 sep 2026** · rama `feat/v4-fundacion` · Claude Code
 
-Estado: **P0 … P10 hechos** (+ imports WhatsApp y Desfases).
-Falta **el deploy a Vercel** (PR #1 abierto). `build` · `lint` · `tsc` verdes.
+Estado: **P0 … P11 hechos** (+ imports WhatsApp y Desfases).
+Falta **el deploy a Vercel** (PR #1 abierto) y que Cale complete el alta de Green-API
+para activar WhatsApp. `build` · `lint` · `tsc` verdes.
+
+## 🔔 P11 — Notificaciones + WhatsApp + estados de SOAT/tecno (HECHO, 8-sep)
+
+Spec: `SPEC-P11.md`. Sin migración (no toca el schema).
+
+- **Parte A — avisos in-app para los 4 roles.** `src/lib/services/notifications.ts` ya
+  servía para cualquier `userId`. Nuevas páginas `src/app/portal/avisos/page.tsx` (DRIVER)
+  y `src/app/taller/avisos/page.tsx` (MECANICO), ambas reusan `NotificationsList`
+  (`canSweep={false}`). `PortalNav` / `TallerNav` reciben `unread` y muestran pestaña
+  "Avisos" con contador; los layouts calculan `countUnread(session.user.id)`.
+  `NotificationsList` tiene iconos/colores para los tipos nuevos.
+  - **`novedad.updated`**: `updateStatus` en `novedades.ts` avisa al user del conductor
+    cuando cambia el estado de su novedad — **solo in-app** (no al grupo).
+- **Parte B — empuje a un grupo de WhatsApp (Green-API).**
+  - `src/lib/notify-external.ts` reescrito: fuera el adaptador de Meta (no envía a grupos)
+    y los teléfonos por rol. Nuevo `sendWhatsAppGroup(text)` → 1 POST a
+    `api.green-api.com/waInstance{ID}/sendMessage/{TOKEN}` con `chatId` del grupo.
+    `whatsAppConfigured()`, `formatWhatsAppText(aviso)` (emoji por tipo + título + link).
+    `sendExternalAviso` empuja al grupo los tipos de `NOTIFY_WHATSAPP_EVENTS` (o el set
+    por defecto de owner/admin). Email (Resend) intacto.
+  - **Nuevas env vars** (`src/lib/env.ts`, `.env.example`): `GREENAPI_ID_INSTANCE`,
+    `GREENAPI_API_TOKEN`, `GREENAPI_GROUP_CHAT_ID`, `NOTIFY_WHATSAPP_EVENTS` (opc).
+    Se dejaron de leer `WHATSAPP_API_URL/TOKEN`, `OWNER_PHONE`, `ADMIN_PHONE`.
+  - **Evento `gasto.aprobado`**: `notifyGastoAprobado` en `notify.ts`, llamado desde
+    `approvals.ts` (`decideApproval` → approve) y `transactions.ts` (`createTransaction`
+    cuando un EXPENSE/MAINTENANCE entra `approvalStatus APPROVED`). Va a owner/admin + grupo.
+  - **Prueba**: `POST /api/notificaciones/test` (OWNER/ADMIN, acción `charges:manage`) +
+    botón "Probar WhatsApp" en `/notificaciones`. Sin config → responde `configured:false`.
+  - **Script** `npm run whatsapp:grupos` (`prisma/whatsapp-listar-grupos.ts`) lista los
+    grupos de la instancia con su `chatId`.
+  - **Pendiente de Cale**: crear cuenta Green-API (plan Developer gratis), vincular su
+    número **+57 323 530 8893** por QR, correr `npm run whatsapp:grupos`, poner las 3
+    vars en `.env.local` (y Vercel). Guía en `.env.example`.
+- **Parte C — estado de SOAT/tecno.** `estadoVencimiento(expiry)` en `src/domain/date.ts`
+  (`VIGENTE` / `POR_VENCER` ≤30d / `VENCIDO` / `SIN_DATO`), `ESTADO_VENCIMIENTO_LABEL` en
+  `labels.ts`, componente `src/components/vehicles/EstadoDocBadge.tsx` (`EstadoDocBadge`
+  pill + `EstadoDocRow` con variantes `card` / `full`). Se muestra en `/vehicles` (tarjetas)
+  y `/vehicles/[plate]` (reemplaza el viejo `DocAlert`). `listVehicles` ahora incluye
+  `vehicleDocuments` y expone `soatExpiry` / `tecnoExpiry`.
+- **Verificado**: `build`/`lint`/`tsc` verdes; smoke-test de servicios 13/13 ✅ (helper de
+  estado, avisos in-app DRIVER/MECANICO, `countUnread`/`markAllRead`, `gasto.aprobado` a
+  owner/admin, `formatWhatsAppText`); revisión visual OWNER/ADMIN de `/vehicles`,
+  `/vehicles/[plate]`, `/notificaciones` (botón "Probar WhatsApp" → "no configurado").
+  Datos de prueba borrados. **Falta revisión visual con login DRIVER/MECANICO** (igual que
+  P9/P10, queda para Cale con `npm run dev`).
 
 ## 🔧 P10 — Perfil de mecánico / portal del taller (HECHO, 8-sep)
 

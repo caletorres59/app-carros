@@ -20,6 +20,7 @@
     "docs:legales": "tsx --env-file=.env.local prisma/update-docs-legales.ts",
     "charges:generate": "tsx --env-file=.env.local prisma/generate-charges.ts",
     "alertas:generate": "tsx --env-file=.env.local prisma/generate-alerts.ts",
+    "whatsapp:grupos": "tsx --env-file=.env.local prisma/whatsapp-listar-grupos.ts",
     "p4:corregir": "tsx --env-file=.env.local prisma/p4-corregir-cartera.ts",
     "backfill:ajustes": "tsx --env-file=.env.local prisma/backfill-adjustment-origen.ts",
     "db:studio": "prisma studio",
