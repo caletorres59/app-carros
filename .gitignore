@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -39,3 +40,15 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# prisma / bases de datos locales
+prisma/*.db
+prisma/*.db-journal
+prisma/*.sqlite
+
+# datos fuente (no versionar — se usan solo para importar)
+/HdvCarros/
+*.zip
+
+# almacenamiento local de archivos (driver de desarrollo)
+/storage/

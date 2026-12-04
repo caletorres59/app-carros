@@ -16,12 +16,14 @@ export function formatCurrency(amount: number): string {
 }
 
 // Formatea fecha larga: "2026-04-17" → "17 abr 2026"
+// Las fechas del dominio son de calendario (columnas @db.Date, o mediodía UTC via
+// domain/date). Se formatean en UTC para no correrlas un día en zona -05.
 export function formatDate(date: string | Date): string {
   return new Intl.DateTimeFormat('es-CO', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
-    timeZone: 'America/Bogota',
+    timeZone: 'UTC',
   }).format(new Date(date))
 }
 
@@ -31,7 +33,7 @@ export function formatDateShort(date: string | Date): string {
     day: '2-digit',
     month: '2-digit',
     year: '2-digit',
-    timeZone: 'America/Bogota',
+    timeZone: 'UTC',
   }).format(new Date(date))
 }
 
@@ -53,6 +55,38 @@ export function parseDateFromSheet(value: string): string {
   if (!value) return ''
   const [month, day, year] = value.split('/')
   return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
+}
+
+// Normaliza texto para búsqueda: minúsculas y sin tildes.
+// "Batería" → "bateria". Útil para filtros insensibles a acentos/mayúsculas.
+export function normalizeText(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+}
+
+// Normaliza una placa para comparar/buscar: sin espacios ni guiones, mayúsculas,
+// reinsertando el guión estándar (3 letras + 3 números) si aplica.
+// "bov 856" / "bov856" / "BOV-856" → "BOV-856"
+export function normalizePlate(value: string): string {
+  const clean = value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  if (/^[A-Z]{3}\d{3}$/.test(clean)) return `${clean.slice(0, 3)}-${clean.slice(3)}`
+  return clean
+}
+
+// Normaliza un código de acceso rápido: mayúsculas, solo letras y números.
+// "abc 123" / "abc-123" → "ABC123"
+export function normalizeAccessCode(value: string): string {
+  return value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+}
+
+// Genera un código de acceso legible (sin caracteres ambiguos: 0/O, 1/I).
+export function generateAccessCode(length = 6): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  let out = ''
+  for (let i = 0; i < length; i++) out += alphabet[Math.floor(Math.random() * alphabet.length)]
+  return out
 }
 
 // Días hasta una fecha (para alertas de vencimiento)

@@ -1,6 +1,15 @@
-// FlotaManager — Schema PostgreSQL
-// FASE B: activo cuando la app se migre a servidor con PostgreSQL
-// FASE A: la fuente de datos es Google Sheets (ver src/lib/sheets.ts)
+// FlotaManager — Schema v4
+// PostgreSQL (Supabase). Ver SPEC.md §4 para el diccionario de datos y las decisiones de modelado.
+//
+// Prisma 7: las URLs de conexión NO van aquí. Runtime → adapter en src/lib/db.ts.
+// Migraciones → adapter en prisma.config.ts (usa DIRECT_URL).
+//
+// Convenciones:
+//   - Dinero: Int (pesos colombianos, sin decimales). Nunca Float.
+//   - Fechas de calendario: DateTime @db.Date  (evita el off-by-one de zona horaria)
+//   - Timestamps reales: DateTime
+//   - Borrado: deletedAt (soft). Hard-delete solo OWNER.
+//   - Etiquetas para UI: en src/domain/labels.ts, no en el enum.
 
 generator client {
   provider = "prisma-client-js"
@@ -8,30 +17,22 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────── Enums ───────────────────────────────
+
+enum Role {
+  OWNER
+  ADMIN
+  DRIVER
+  MECANICO
 }
 
 enum VehicleStatus {
   ACTIVE
   WORKSHOP
   INACTIVE
-}
-
-enum TransactionType {
-  INCOME
-  EXPENSE
-  MAINTENANCE
-}
-
-enum WorkedDayStatus {
-  WORKED
-  NOT_WORKED
-  WORKSHOP
-}
-
-enum UserRole {
-  OWNER
-  ADMIN
+  SOLD
 }
 
 enum DriverStatus {
@@ -39,123 +40,513 @@ enum DriverStatus {
   INACTIVE
 }
 
-enum DocumentType {
+enum TxKind {
+  PAYMENT // ingreso: cuota semanal del conductor
+  EXPENSE // gasto operativo
+  MAINTENANCE // mantenimiento / taller
+  ADJUSTMENT // abono de pendiente, corrección, etc.
+}
+
+enum TxDirection {
+  IN
+  OUT
+}
+
+enum ChargeStatus {
+  PENDING
+  PARTIAL
+  PAID
+  WAIVED
+}
+
+enum ChargeAdjustmentKind {
+  DIA_NO_TRABAJADO // descuento por días no trabajados / taller
+  GASTO // gasto operativo descontado de la cuota
+  MANTENIMIENTO // repuesto / taller descontado de la cuota
+  MANUAL // ajuste a mano (corrección, condonación parcial…)
+}
+
+enum ApprovalStatus {
+  APPROVED // aplicado (default: casi todo entra directo)
+  PENDING // la admin lo registró y espera el visto bueno del dueño
+  REJECTED // el dueño lo rechazó — queda en el libro sin tocar la cuota
+}
+
+enum WorkedStatus {
+  WORKED
+  NOT_WORKED
+  WORKSHOP
+  HOLIDAY
+}
+
+enum NovedadCategory {
+  ACCIDENTE
+  MECANICO
+  MULTA
+  DOCUMENTO
+  COMBUSTIBLE
+  ROBO_VANDALISMO
+  OTRO
+}
+
+enum NovedadStatus {
+  ABIERTA
+  EN_REVISION
+  AGENDADA
+  RESUELTA
+}
+
+enum ContractStatus {
+  DRAFT
+  ACTIVE
+  ENDED
+  TERMINATED
+}
+
+enum DocKind {
+  DRIVER_CONTRACT
+  DRIVER_ID
+  DRIVER_LICENSE
+  PAYMENT_RECEIPT
+  VENDOR_INVOICE
   SOAT
   TECNO
-  PROPERTY
+  PROPERTY_CARD
+  INSURANCE_POLICY
+  DIAGNOSTIC_PHOTO
+  NOVEDAD_PHOTO
   OTHER
 }
 
-model User {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   @unique
-  passwordHash String
-  role         UserRole
-  createdAt    DateTime @default(now())
+enum VehicleDocKind {
+  SOAT
+  TECNO
+  PROPERTY_CARD
+  INSURANCE_POLICY
+  OTHER
+}
 
-  transactions Transaction[]
+// ─────────────────────────────── Usuarios ───────────────────────────────
+
+model User {
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  passwordHash       String
+  name               String
+  role               Role
+  isActive           Boolean   @default(true)
+  mustChangePassword Boolean   @default(false)
+  lastLoginAt        DateTime?
+  // Código de acceso rápido, sin contraseña (hoy: el MECANICO; ver auth.ts provider 'mechanic-code').
+  // Unicidad garantizada en app (regenerateMecanicoCode); no @unique para mantener la migración aditiva.
+  accessCode         String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  // Solo cuando role = DRIVER
+  driverId String? @unique
+  driver   Driver? @relation(fields: [driverId], references: [id])
+
+  // Relaciones de autoría
+  createdTransactions Transaction[]      @relation("TxCreatedBy")
+  approvedTransactions Transaction[]     @relation("TxApprovedBy")
+  createdWorkedDays   WorkedDay[]        @relation("WorkedDayCreatedBy")
+  createdAdjustments  ChargeAdjustment[] @relation("AdjustmentCreatedBy")
+  createdContracts    DriverContract[]   @relation("ContractCreatedBy")
+  createdMaintenances Maintenance[]      @relation("MaintenanceCreatedBy")
+  uploadedDocuments   Document[]         @relation("DocUploadedBy")
+  reportedNovedades   Novedad[]          @relation("NovedadReportedBy")
+  assignedNovedades   Novedad[]          @relation("NovedadAssignedTo")
+  resolvedNovedades   Novedad[]          @relation("NovedadResolvedBy")
+  appointmentNovedades Novedad[]         @relation("NovedadAppointmentBy")
+  auditLogs           AuditLog[]
+  notifications       Notification[]
 }
 
 model Driver {
-  id          String       @id @default(cuid())
-  name        String
-  document    String?
-  phone       String?
-  email       String?
-  bankAccount String?
-  status      DriverStatus @default(ACTIVE)
-  createdAt   DateTime     @default(now())
+  id              String       @id @default(cuid())
+  firstName       String
+  lastName        String
+  docType         String? // CC, CE, PASAPORTE
+  docNumber       String?      @unique
+  phone           String?
+  email           String?
+  address         String?
+  licenseNumber   String?
+  licenseExpiry   DateTime?    @db.Date
+  bankName        String?
+  bankAccount     String?
+  bankAccountType String?
+  status          DriverStatus @default(ACTIVE)
+  notes           String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  deletedAt       DateTime?
 
-  vehicle     Vehicle?
-  transactions Transaction[]
+  user          User?
+  assignments   VehicleAssignment[]
+  contracts     DriverContract[]
+  transactions  Transaction[]
+  weeklyCharges WeeklyCharge[]
+  novedades     Novedad[]
+  documents     Document[]
 }
+
+// ─────────────────────────────── Vehículos ───────────────────────────────
 
 model Vehicle {
-  id         String        @id @default(cuid())
-  plate      String        @unique
-  alias      String
-  brand      String
-  model      String
-  year       Int?
-  color      String
-  status     VehicleStatus @default(ACTIVE)
-  currentKm  Int?
-  soatExpiry DateTime?
-  tecnoExpiry DateTime?
-  photoUrl   String?
-  notes      String?
-  createdAt  DateTime      @default(now())
-  updatedAt  DateTime      @updatedAt
+  id           String        @id @default(cuid())
+  plate        String        @unique
+  alias        String
+  brand        String
+  model        String
+  year         Int?
+  color        String
+  vin          String?
+  status       VehicleStatus @default(ACTIVE)
+  currentKm    Int?
+  purchaseCost Int?
+  purchaseDate DateTime?     @db.Date
+  photoUrl     String?
+  notes        String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
 
-  driverId   String?       @unique
-  driver     Driver?       @relation(fields: [driverId], references: [id])
-
-  transactions Transaction[]
-  workedDays   WorkedDay[]
-  documents    VehicleDocument[]
-  runtQueries  RuntQuery[]
+  assignments      VehicleAssignment[]
+  weeklyCharges    WeeklyCharge[]
+  transactions     Transaction[]
+  maintenances     Maintenance[]
+  workedDays       WorkedDay[]
+  novedades        Novedad[]
+  documents        Document[]
+  vehicleDocuments VehicleDocument[]
+  contracts        DriverContract[]
 }
 
+model VehicleAssignment {
+  id             String    @id @default(cuid())
+  vehicleId      String
+  vehicle        Vehicle   @relation(fields: [vehicleId], references: [id])
+  driverId       String
+  driver         Driver    @relation(fields: [driverId], references: [id])
+  weeklyRate     Int // cuota total semanal pactada
+  adminFee       Int       @default(0)
+  paymentWeekday Int? // 1=lunes … 7=domingo
+  startDate      DateTime  @db.Date
+  endDate        DateTime? @db.Date
+  isCurrent      Boolean   @default(true)
+  notes          String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  weeklyCharges WeeklyCharge[]
+  transactions  Transaction[]
+
+  @@index([vehicleId, isCurrent])
+  @@index([driverId, isCurrent])
+}
+
+// ───────────────────────── Cuotas semanales ─────────────────────────
+
+model WeeklyCharge {
+  id               String            @id @default(cuid())
+  assignmentId     String
+  assignment       VehicleAssignment @relation(fields: [assignmentId], references: [id])
+  vehicleId        String
+  vehicle          Vehicle           @relation(fields: [vehicleId], references: [id])
+  driverId         String
+  driver           Driver            @relation(fields: [driverId], references: [id])
+  weekStart        DateTime          @db.Date // lunes de la semana ISO
+  baseAmount       Int
+  adjustmentsTotal Int               @default(0)
+  amountDue        Int // baseAmount + adjustmentsTotal (persistido, recalculado)
+  amountPaid       Int               @default(0)
+  status           ChargeStatus      @default(PENDING)
+  notes            String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  adjustments ChargeAdjustment[]
+  payments    Transaction[]
+
+  @@unique([assignmentId, weekStart])
+  @@index([vehicleId, weekStart])
+  @@index([status])
+}
+
+model ChargeAdjustment {
+  id             String              @id @default(cuid())
+  weeklyChargeId String
+  weeklyCharge   WeeklyCharge        @relation(fields: [weeklyChargeId], references: [id])
+  amount         Int // con signo (casi siempre negativo)
+  reason         String
+  kind           ChargeAdjustmentKind @default(MANUAL)
+  transactionId  String? // gasto/mantenimiento que originó el descuento
+  transaction    Transaction?        @relation(fields: [transactionId], references: [id])
+  createdById    String?
+  createdBy      User?               @relation("AdjustmentCreatedBy", fields: [createdById], references: [id])
+  createdAt      DateTime            @default(now())
+
+  @@index([transactionId])
+}
+
+// ─────────────────────────── Libro mayor ───────────────────────────
+
 model Transaction {
-  id            String          @id @default(cuid())
-  date          DateTime
-  km            Int?
-  type          TransactionType
-  subtype       String?
-  amount        Int             // en pesos colombianos, sin decimales
-  pendingAmount Int             @default(0)
+  id             String             @id @default(cuid())
+  vehicleId      String
+  vehicle        Vehicle            @relation(fields: [vehicleId], references: [id])
+  driverId       String?
+  driver         Driver?            @relation(fields: [driverId], references: [id])
+  assignmentId   String?
+  assignment     VehicleAssignment? @relation(fields: [assignmentId], references: [id])
+  weeklyChargeId String?
+  weeklyCharge   WeeklyCharge?      @relation(fields: [weeklyChargeId], references: [id])
+
+  date          DateTime    @db.Date
+  kind          TxKind
+  direction     TxDirection
+  amount        Int
+  pendingAmount Int         @default(0)
+  category      String? // subtipo: "SOAT", "Parqueadero", "Cambio de aceite"…
+  odometerKm    Int?
   notes         String?
-  invoiceUrl    String?
-  createdAt     DateTime        @default(now())
+  source        String? // import:excel | import:whatsapp | manual
 
-  vehicleId  String
-  vehicle    Vehicle @relation(fields: [vehicleId], references: [id])
-
-  driverId   String?
-  driver     Driver? @relation(fields: [driverId], references: [id])
+  // Aprobación del dueño: solo un gasto/mantenimiento que la admin marca "descontar
+  // de la cuota" queda PENDING; todo lo demás nace APPROVED.
+  approvalStatus  ApprovalStatus @default(APPROVED)
+  approvedById    String?
+  approvedBy      User?          @relation("TxApprovedBy", fields: [approvedById], references: [id])
+  approvedAt      DateTime?
+  rejectionReason String?
 
   createdById String?
-  createdBy   User?   @relation(fields: [createdById], references: [id])
+  createdBy   User?     @relation("TxCreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  maintenance      Maintenance?
+  documentLinks    DocumentLink[]
+  chargeAdjustments ChargeAdjustment[]
+
+  @@index([vehicleId, date])
+  @@index([kind, date])
+  @@index([weeklyChargeId])
+  @@index([approvalStatus])
+}
+
+model Maintenance {
+  id              String       @id @default(cuid())
+  vehicleId       String
+  vehicle         Vehicle      @relation(fields: [vehicleId], references: [id])
+  transactionId   String?      @unique
+  transaction     Transaction? @relation(fields: [transactionId], references: [id])
+  date            DateTime     @db.Date
+  odometerKm      Int?
+  category        String // aceite, llantas, frenos, distribución, suspensión, eléctrico, tecno, otro
+  description     String
+  cost            Int
+  vendorName      String?
+  nextServiceKm   Int?
+  nextServiceDate DateTime?    @db.Date
+  createdById     String?
+  createdBy       User?        @relation("MaintenanceCreatedBy", fields: [createdById], references: [id])
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([vehicleId, date])
 }
 
 model WorkedDay {
-  id        String          @id @default(cuid())
-  date      DateTime
-  status    WorkedDayStatus @default(WORKED)
-  notes     String?
-  createdAt DateTime        @default(now())
-
-  vehicleId String
-  vehicle   Vehicle @relation(fields: [vehicleId], references: [id])
+  id          String       @id @default(cuid())
+  vehicleId   String
+  vehicle     Vehicle      @relation(fields: [vehicleId], references: [id])
+  date        DateTime     @db.Date
+  status      WorkedStatus @default(WORKED)
+  notes       String?
+  createdById String?
+  createdBy   User?        @relation("WorkedDayCreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
 
   @@unique([vehicleId, date])
+  @@index([date])
+}
+
+// ─────────────────────────── Novedades ───────────────────────────
+
+model Novedad {
+  id             String          @id @default(cuid())
+  vehicleId      String
+  vehicle        Vehicle         @relation(fields: [vehicleId], references: [id])
+  reportedById   String
+  reportedBy     User            @relation("NovedadReportedBy", fields: [reportedById], references: [id])
+  driverId       String?
+  driver         Driver?         @relation(fields: [driverId], references: [id])
+  category       NovedadCategory
+  description    String
+  location       String?
+  occurredAt     DateTime
+  status         NovedadStatus   @default(ABIERTA)
+  assignedToId   String?
+  assignedTo     User?           @relation("NovedadAssignedTo", fields: [assignedToId], references: [id])
+  resolvedAt     DateTime?
+  resolvedById   String?
+  resolvedBy     User?           @relation("NovedadResolvedBy", fields: [resolvedById], references: [id])
+  resolutionNote String?
+
+  // Taller (P10): diagnóstico del mecánico y cita agendada
+  mechanicNotes      String?
+  appointmentAt      DateTime?
+  appointmentNote    String?
+  appointmentSetById String?
+  appointmentSetBy   User?     @relation("NovedadAppointmentBy", fields: [appointmentSetById], references: [id])
+
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  photos NovedadPhoto[]
+
+  @@index([status, createdAt])
+  @@index([vehicleId])
+}
+
+model NovedadPhoto {
+  id         String    @id @default(cuid())
+  novedadId  String
+  novedad    Novedad   @relation(fields: [novedadId], references: [id], onDelete: Cascade)
+  storageKey String
+  mimeType   String?
+  sizeBytes  Int?
+  capturedAt DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+// ─────────────────────────── Contratos ───────────────────────────
+
+model DriverContract {
+  id            String         @id @default(cuid())
+  driverId      String
+  driver        Driver         @relation(fields: [driverId], references: [id])
+  vehicleId     String?
+  vehicle       Vehicle?       @relation(fields: [vehicleId], references: [id])
+  status        ContractStatus @default(DRAFT)
+  startDate     DateTime       @db.Date
+  endDate       DateTime?      @db.Date
+  weeklyRate    Int
+  depositAmount Int?
+  terms         String?
+  signedAt      DateTime?
+  documentId    String?        @unique
+  document      Document?      @relation(fields: [documentId], references: [id])
+  createdById   String?
+  createdBy     User?          @relation("ContractCreatedBy", fields: [createdById], references: [id])
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([driverId])
+}
+
+// ─────────────────────────── Documentos ───────────────────────────
+
+model Document {
+  id         String    @id @default(cuid())
+  kind       DocKind
+  title      String
+  storageKey String    @unique
+  mimeType   String?
+  sizeBytes  Int?
+  capturedAt DateTime?
+
+  vehicleId String?
+  vehicle   Vehicle? @relation(fields: [vehicleId], references: [id])
+  driverId  String?
+  driver    Driver?  @relation(fields: [driverId], references: [id])
+
+  // Metadatos de factura electrónica (para OCR/validación futura)
+  vendorName    String?
+  vendorNit     String?
+  invoiceNumber String?
+  cufe          String?
+  amount        Int?
+  issueDate     DateTime? @db.Date
+
+  uploadedById String?
+  uploadedBy   User?    @relation("DocUploadedBy", fields: [uploadedById], references: [id])
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime? // soft-delete; el archivo en Storage se conserva
+
+  links           DocumentLink[]
+  contract        DriverContract?
+  vehicleDocument VehicleDocument?
+
+  @@index([kind])
+  @@index([vehicleId])
+}
+
+model DocumentLink {
+  id            String      @id @default(cuid())
+  documentId    String
+  document      Document    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  transactionId String
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, transactionId])
 }
 
 model VehicleDocument {
-  id             String       @id @default(cuid())
-  docType        DocumentType
-  documentNumber String?
-  issueDate      DateTime?
-  expiryDate     DateTime?
-  insurer        String?
-  cost           Int?
-  fileUrl        String?
-  createdAt      DateTime     @default(now())
+  id         String         @id @default(cuid())
+  vehicleId  String
+  vehicle    Vehicle        @relation(fields: [vehicleId], references: [id])
+  docKind    VehicleDocKind
+  number     String?
+  issueDate  DateTime?      @db.Date
+  expiryDate DateTime?      @db.Date
+  insurer    String?
+  cost       Int?
+  documentId String?        @unique
+  document   Document?      @relation(fields: [documentId], references: [id])
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
 
-  vehicleId String
-  vehicle   Vehicle @relation(fields: [vehicleId], references: [id])
+  @@index([vehicleId, docKind])
+  @@index([expiryDate])
 }
 
-model RuntQuery {
-  id            String    @id @default(cuid())
-  queryDate     DateTime  @default(now())
-  soatExpiry    DateTime?
-  soatInsurer   String?
-  tecnoExpiry   DateTime?
-  vehicleStatus String?
-  rawResponse   Json?
+// ─────────────────────────── Auditoría / avisos ───────────────────────────
 
-  vehicleId String
-  vehicle   Vehicle @relation(fields: [vehicleId], references: [id])
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id])
+  action    String // payment.create, charge.adjust, novedad.resolve…
+  entity    String
+  entityId  String
+  before    Json?
+  after     Json?
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+model Notification {
+  id          String    @id @default(cuid())
+  recipientId String
+  recipient   User      @relation(fields: [recipientId], references: [id])
+  channel     String // email | whatsapp | inapp
+  type        String // payment.received, novedad.created, doc.expiring…
+  payload     Json
+  status      String    @default("pending") // pending | sent | failed | read
+  sentAt      DateTime?
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([recipientId, status])
 }
